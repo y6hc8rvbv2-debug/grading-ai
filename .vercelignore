@@ -8,3 +8,12 @@ security-guard/.env
 security-guard/.env.example
 security-guard/.gitignore
 security-guard/CLAUDE.md
+
+# patch-agent も同様（公開するのは index.html / style.css / app.js / engine.js だけ）
+patch-agent/package.json
+patch-agent/lib
+patch-agent/tests
+patch-agent/.env
+patch-agent/.env.example
+patch-agent/.gitignore
+patch-agent/CLAUDE.md

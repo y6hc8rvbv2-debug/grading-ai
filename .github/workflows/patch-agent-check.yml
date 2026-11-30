@@ -1,0 +1,26 @@
+# パッチ・エージェント：GitHub に上げるたびに自動チェック
+#  1) 全機能の自己診断テスト  2) アプリ自身の脆弱性を自分のスキャナで検査  3) PII Shield のルール違反チェック
+name: patch-agent-check
+on:
+  push:
+    paths: ['patch-agent/**', '.github/workflows/patch-agent-check.yml']
+  pull_request:
+    paths: ['patch-agent/**']
+  schedule:
+    - cron: '17 3 * * 1' # 毎週月曜：ライブラリの脆弱性状況が変わっていないか再確認
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: patch-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/selftest.mjs
+      - run: npm install --no-audit --no-fund
+      - run: npx pii-shield-check

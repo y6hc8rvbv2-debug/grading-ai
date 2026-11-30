@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.osv.dev; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<title>パッチ・エージェント</title>
+<meta name="description" content="自分のコードとライブラリの脆弱性を発見し、修正パッチを作って検証まで行うサイバー攻撃対策エージェント" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo" aria-hidden="true">🛡️</div>
+    <div>
+      <h1>パッチ・エージェント</h1>
+      <p class="sub">脆弱性の <b>発見 → 分析 → 修正パッチ作成 → 検証 → 報告</b> を自動で行う、サイバー攻撃対策エージェント</p>
+    </div>
+  </header>
+
+  <div class="privacy">🔒 <span>貼り付けたコードは<b>この端末の中だけ</b>で検査します（サーバーに送信・保存しません）。ライブラリ検査で外部（OSV.dev）に送るのは<b>ライブラリ名とバージョンだけ</b>です。</span></div>
+  <p class="ethic">⚠ 自分が管理するコード・システムの防御目的でのみ使ってください。他人のシステムへの攻撃や無断検査は法律で禁止されています。自動修正は「たたき台」です。本番に入れる前に必ず動作確認をしてください。</p>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="code">🧩 コードの脆弱性</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="deps">📦 ライブラリの脆弱性</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="self">🩺 自己診断</button>
+  </nav>
+
+  <!-- コード検査 -->
+  <section class="panel" id="tab-code">
+    <h2>🧩 ソースコードを検査して修正パッチを作る</h2>
+    <p class="hint">JavaScript / TypeScript・Python・PHP に対応。XSS・SQLインジェクション・秘密情報の直書き・証明書チェック無効など16種類の問題を見つけ、安全に直せるものは自動で修正します。</p>
+    <div class="row">
+      <label for="lang">言語</label>
+      <select id="lang">
+        <option value="auto">自動判定</option>
+        <option value="js">JavaScript / TypeScript</option>
+        <option value="py">Python</option>
+        <option value="php">PHP</option>
+      </select>
+      <button class="ghost" id="sample-js">例：JavaScript</button>
+      <button class="ghost" id="sample-py">例：Python</button>
+      <button class="ghost" id="sample-php">例：PHP</button>
+    </div>
+    <textarea id="code" spellcheck="false" placeholder="ここに検査したいコードを貼り付け（最大20万文字）"></textarea>
+    <div class="row">
+      <button class="primary" id="run-code">▶ エージェントを実行</button>
+      <button class="ghost" id="clear-code">クリア</button>
+    </div>
+    <div id="out-code" class="out"></div>
+  </section>
+
+  <!-- 依存関係検査 -->
+  <section class="panel hidden" id="tab-deps">
+    <h2>📦 ライブラリの既知の脆弱性を調べて更新パッチを作る</h2>
+    <p class="hint"><code>package.json</code>（Node.js）か <code>requirements.txt</code>（Python）の中身を貼り付けてください。世界中の脆弱性情報を集めた公開DB「OSV.dev」で照合し、脆弱性が直る最小のバージョンへ更新した設定ファイルを作ります。</p>
+    <div class="row">
+      <button class="ghost" id="sample-npm">例：package.json</button>
+      <button class="ghost" id="sample-pip">例：requirements.txt</button>
+      <label class="check"><input type="checkbox" id="offline" /> 外部に接続しない（内蔵DBのみ）</label>
+    </div>
+    <textarea id="manifest" spellcheck="false" placeholder="package.json または requirements.txt の中身を貼り付け"></textarea>
+    <div class="row">
+      <button class="primary" id="run-deps">▶ エージェントを実行</button>
+      <button class="ghost" id="clear-deps">クリア</button>
+    </div>
+    <div id="out-deps" class="out"></div>
+  </section>
+
+  <!-- 自己診断 -->
+  <section class="panel hidden" id="tab-self">
+    <h2>🩺 自己診断（このアプリ自身が正しく動くかの自動チェック）</h2>
+    <p class="hint">起動時に、すべての検出ルールと自動修正をテスト用サンプルで確認しています。もし失敗した自動修正があれば、そのルールは<b>自動で「手動確認の印を付けるだけ」の安全モードに切り替え</b>、あなたのコードを壊さないようにします（自己修復）。</p>
+    <div class="row"><button class="primary" id="run-self">▶ もう一度診断する</button></div>
+    <div id="out-self" class="out"></div>
+  </section>
+
+  <footer class="foot">無料・登録不要・保存なし ／ 脆弱性情報: <a href="https://osv.dev/" rel="noopener noreferrer" target="_blank">OSV.dev</a></footer>
+</div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

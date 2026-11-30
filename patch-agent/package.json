@@ -1,0 +1,12 @@
+{
+  "name": "patch-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/selftest.mjs",
+    "check:pii": "pii-shield-check"
+  },
+  "dependencies": {
+    "pii-shield": "github:y6hc8rvbv2-debug/pii-shield"
+  }
+}
