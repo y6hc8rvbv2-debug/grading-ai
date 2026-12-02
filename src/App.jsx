@@ -10,7 +10,7 @@ import { useConfig } from './lib/api.js';
 import { useT } from './lib/i18n.js';
 import { cx } from './lib/util.js';
 import { isIOSApp } from './lib/platform.js';
-import { Toaster, ConfirmHost, Badge, AiConsentHost } from './ui.jsx';
+import { Toaster, ConfirmHost, Badge, AiConsentHost, WebVersionLink } from './ui.jsx';
 
 import { Welcome, Dashboard } from './pages/Home.jsx';
 import CreatePlan from './pages/Create.jsx';
@@ -130,6 +130,7 @@ function Shell({ path, query }) {
           <a href={href('/legal/privacy')} className="hover:text-ink">プライバシーポリシー</a>
           <a href={href('/legal/security')} className="hover:text-ink">セキュリティ</a>
           <a href={href('/contact')} className="hover:text-ink">法人・学校のお問い合わせ</a>
+          {isIOSApp() && <WebVersionLink className="hover:text-ink underline">Web版の授業スタジオ</WebVersionLink>}
           <span>AI: Claude（Anthropic）</span>
         </footer>
       </div>
@@ -234,5 +235,10 @@ function Palette({ open, onClose }) {
 }
 
 const WebOnly = () => (
-  <div className="text-center py-20 px-6"><p className="text-lg font-bold">この機能はWeb版でご利用いただけます</p><p className="text-sm text-mute mt-2">他の先生と共有する機能は、Web版の授業スタジオで提供しています。</p><a className="text-brand underline mt-4 inline-block" href={href('/')}>ダッシュボードへ戻る</a></div>
+  <div className="text-center py-20 px-6"><p className="text-lg font-bold">この機能はWeb版でご利用いただけます</p><p className="text-sm text-mute mt-2">他の先生と共有する機能は、Web版の授業スタジオで提供しています。</p>
+    <div className="mt-5 flex flex-col items-center gap-3">
+      <WebVersionLink className="inline-flex items-center justify-center min-h-10 px-5 rounded-xl bg-brand text-on-brand text-sm font-medium">Web版を開く（Safari）</WebVersionLink>
+      <a className="text-brand underline" href={href('/')}>ダッシュボードへ戻る</a>
+    </div>
+  </div>
 );

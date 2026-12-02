@@ -8,7 +8,7 @@ import { quota } from '../lib/quota.js';
 import { syncAccount } from '../lib/account.js';
 import { isIOSApp, loadProducts, buy as appleBuy, restore as appleRestore, manage as appleManage, productFor } from '../lib/iap.js';
 import { download, fmtDate, fmtDateTime, cx } from '../lib/util.js';
-import { AiConsentText, Button, Card, CardHead, Input, Textarea, Select, Field, PageHeader, Notice, Badge, Tabs, Modal, toast, confirmDialog, Stat, Empty } from '../ui.jsx';
+import { AiConsentText, Button, Card, CardHead, Input, Textarea, Select, Field, PageHeader, Notice, Badge, Tabs, Modal, toast, confirmDialog, Stat, Empty, WebVersionLink } from '../ui.jsx';
 
 const ACCENTS = [['teal', '#0f766e', 'ティール'], ['indigo', '#4338ca', 'インディゴ'], ['coral', '#c2472a', 'コーラル'], ['violet', '#7c3aed', 'バイオレット'], ['navy', '#1e4b8f', 'ネイビー']];
 
@@ -39,6 +39,14 @@ function AccountTab() {
         <div className="px-5 pb-5"><p className="text-xl font-bold">{q.plan.name}</p><p className="text-sm text-mute mt-1">今月のAI作成：{q.used}件 ／ 上限 {q.limit === Infinity ? '無制限' : `${q.limit}件`}</p>
           {t.isFree && <p className={cx('text-sm mt-2', t.expired ? 'text-bad' : 'text-mute')}>{t.expired ? '無料期間は終了しました' : `無料期間の残り：${t.daysRemaining}日`}</p>}</div>
       </Card>
+      {isIOSApp() && (
+        <Card data-web-card><CardHead icon={Monitor} title="Web版の授業スタジオ" desc="パソコンやタブレットのWebブラウザでも使えます" />
+          <div className="px-5 pb-5 space-y-3 text-sm">
+            <p className="text-mute leading-relaxed">他の先生との共有など、Web版だけの機能もあります。アプリとWeb版のデータは別々に保存されます（移すときは「データ」の「バックアップと復元」を使えます）。</p>
+            <WebVersionLink className="inline-flex items-center gap-1.5 min-h-9 px-4 rounded-xl border border-line font-medium hover:border-brand hover:text-brand">Web版を開く（Safari）</WebVersionLink>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

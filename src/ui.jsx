@@ -2,6 +2,7 @@
 import { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { X, Loader2, Check, Copy, Sparkles, Info } from 'lucide-react';
 import { cx } from './lib/util.js';
+import { publicUrl } from './lib/platform.js';
 
 export function Button({ variant = 'primary', size = 'md', icon: Icon, loading, className, children, ...rest }) {
   const v = {
@@ -262,4 +263,12 @@ export function AiConsentText() {
       <p className="text-mute">同意は「設定 → AI接続」でいつでも取り消せます。取り消すとAI機能は使えなくなりますが、それ以外の機能はそのまま使えます。</p>
     </div>
   );
+}
+
+// Web版の授業スタジオへのリンク（iPhone アプリでは Safari で開く）。
+// Apple の決まりに沿って、アプリの外での購入を案内する言葉（価格・購入など）は付けない。行き先は Web 版のトップページ
+export function WebVersionLink({ path = '/', className, children = 'Web版を開く' }) {
+  const url = publicUrl(path);
+  if (!/^https:\/\//.test(url)) return null; // 公開URLが設定されていない時は出さない
+  return <a href={url} target="_blank" rel="noreferrer" data-web-link className={className}>{children}</a>;
 }
