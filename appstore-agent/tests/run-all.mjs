@@ -98,26 +98,66 @@ await t('自己改善ループで壊れた入力を修復', () => {
   assert.ok(!/android|google play|@example/i.test(r.opts.description), r.opts.description);
   assert.equal(r.opts.bundleId, 'myapp.app.app');
 });
-const { files, opts } = selfImprove(analysis, deriveDefaults(analysis));
+const { files, opts } = selfImprove(analysis, deriveDefaults(analysis, ['ios', 'android']));
+await t('切り替え：App Store だけ', () => {
+  const r = selfImprove(analysis, deriveDefaults(analysis, ['ios']));
+  assert.equal(r.remaining.length, 0);
+  assert.ok(r.files['.github/workflows/appstore.yml'] && !r.files['.github/workflows/googleplay.yml'] && !r.files['scripts/prepare-android.sh']);
+  assert.ok(!/platform :android/.test(r.files['fastlane/Fastfile']) && !/PLAY_SERVICE/.test(r.files['setup.sh']));
+});
+await t('切り替え：Google Play だけ', () => {
+  const r = selfImprove(analysis, deriveDefaults(analysis, ['android']));
+  assert.equal(r.remaining.length, 0, JSON.stringify(r.remaining.map((x) => x.field + x.msg)));
+  assert.ok(r.files['.github/workflows/googleplay.yml'] && !r.files['.github/workflows/appstore.yml'] && !r.files['scripts/prepare-ios.sh']);
+  assert.ok(!/platform :ios/.test(r.files['fastlane/Fastfile']) && !/ASC_KEY_ID/.test(r.files['setup.sh']));
+  assert.ok(/default_platform\(:android\)/.test(r.files['fastlane/Fastfile']));
+});
+await t('ストアごとの禁止語を自動で置き換え', () => {
+  const o = deriveDefaults(analysis, ['ios', 'android']);
+  o.description = 'iPhone と Android で使えます。App Store と Google Play で配信中。';
+  const r = selfImprove(analysis, o);
+  assert.ok(!/android|google play/i.test(r.files['fastlane/metadata/ios/ja/description.txt']), r.files['fastlane/metadata/ios/ja/description.txt']);
+  assert.ok(!/iphone|app store/i.test(r.files['fastlane/metadata/android/ja-JP/full_description.txt']), r.files['fastlane/metadata/android/ja-JP/full_description.txt']);
+});
+await t('アプリIDを両ストア共通の形に', () => {
+  for (const [inp, out] of [['Com.My-App.new', 'com.myapp.newapp'], ['jp.1st.app', 'jp.a1st.app'], ['x', 'x.app.app']]) {
+    const o = deriveDefaults(analysis); o.bundleId = inp; assert.equal(selfImprove(analysis, o).opts.bundleId, out);
+  }
+});
+await t('Google Play の審査予測', () => {
+  const ids = runChecks(analysis, deriveDefaults(analysis, ['android'])).map((c) => c.platform + ':' + c.id);
+  for (const id of ['android:firstupload', 'android:testers', 'android:datasafety', 'android:ugc', 'android:deletion', 'common:privacy']) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.some((i) => i.startsWith('ios:')));
+});
+await t('Android の権限（カメラ等）', () => {
+  const a2 = { ...analysis, page: { ...analysis.page, signals: { ...analysis.page.signals, camera: true } } };
+  const r = selfImprove(a2, deriveDefaults(a2, ['android']));
+  assert.ok(JSON.parse(r.files['app.config.json']).androidPermissions.includes('android.permission.CAMERA'));
+});
 await t('Info.plist 用の利用目的', () => { const c = JSON.parse(files['app.config.json']); assert.ok(c.usageDescriptions.NSPhotoLibraryUsageDescription); assert.equal(c.needsDemoAccount, true); });
 await t('キットに秘密情報・個人情報なし', () => { for (const [p, b] of Object.entries(files)) { assert.ok(!/PRIVATE KEY-----|@example\.com/.test(b), p); } });
 
 // ---- 生成ファイルの文法チェック ----
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-'));
 for (const [p, b] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), b); }
-await t('シェルスクリプトの文法', () => { for (const f of ['setup.sh', 'scripts/prepare-ios.sh']) execFileSync('bash', ['-n', path.join(tmp, f)]); });
+await t('シェルスクリプトの文法', () => { for (const f of ['setup.sh', 'scripts/prepare-ios.sh', 'scripts/prepare-android.sh']) execFileSync('bash', ['-n', path.join(tmp, f)]); });
 await t('Node スクリプトの文法', () => { for (const f of ['scripts/fetch-icon.mjs', 'scripts/screenshots.mjs', 'scripts/preflight.mjs']) execFileSync('node', ['--check', path.join(tmp, f)]); });
-await t('preflight が実際に通る', () => { execFileSync('node', ['scripts/preflight.mjs'], { cwd: tmp, env: { ...process.env, CI: '' } }); });
+await t('preflight が実際に通る（両ストア）', () => { for (const pf of ['ios', 'android']) execFileSync('node', ['scripts/preflight.mjs', pf], { cwd: tmp, env: { ...process.env, CI: '' } }); });
+await t('preflight が CI で秘密情報の未登録を検出', () => {
+  assert.throws(() => execFileSync('node', ['scripts/preflight.mjs', 'android'], { cwd: tmp, stdio: 'pipe', env: { ...process.env, CI: 'true' } }));
+});
 await t('preflight が不正を検出して止まる', () => {
-  fs.writeFileSync(path.join(tmp, 'fastlane/metadata/ja/name.txt'), 'x'.repeat(40));
-  assert.throws(() => execFileSync('node', ['scripts/preflight.mjs'], { cwd: tmp, stdio: 'pipe', env: { ...process.env, CI: '' } }));
-  fs.writeFileSync(path.join(tmp, 'fastlane/metadata/ja/name.txt'), files['fastlane/metadata/ja/name.txt']);
+  for (const [pf, f] of [['ios', 'fastlane/metadata/ios/ja/name.txt'], ['android', 'fastlane/metadata/android/ja-JP/title.txt']]) {
+    fs.writeFileSync(path.join(tmp, f), 'x'.repeat(40));
+    assert.throws(() => execFileSync('node', ['scripts/preflight.mjs', pf], { cwd: tmp, stdio: 'pipe', env: { ...process.env, CI: '' } }));
+    fs.writeFileSync(path.join(tmp, f), files[f]);
+  }
 });
 await t('Fastfile (Ruby) の文法', () => { if (!has('ruby')) return; execFileSync('ruby', ['-c', path.join(tmp, 'fastlane/Fastfile')], { stdio: 'pipe' }); });
 await t('ワークフロー YAML の文法', () => {
-  const py = 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); assert d["jobs"]["release"]["needs"]=="setup"; yaml.safe_load(open(sys.argv[2]))';
+  const py = 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); assert d["jobs"]["release"]["needs"]=="setup"; yaml.safe_load(open(sys.argv[2])); g=yaml.safe_load(open(sys.argv[3])); assert "release" in g["jobs"]';
   try { execFileSync('python3', ['-c', 'import yaml']); } catch { return; }
-  execFileSync('python3', ['-c', py, path.join(tmp, '.github/workflows/appstore.yml'), path.join(tmp, '.github/dependabot.yml')], { stdio: 'pipe' });
+  execFileSync('python3', ['-c', py, path.join(tmp, '.github/workflows/appstore.yml'), path.join(tmp, '.github/dependabot.yml'), path.join(tmp, '.github/workflows/googleplay.yml')], { stdio: 'pipe' });
 });
 await t('www/offline.html にURLが安全に埋め込まれる', () => { assert.ok(files['www/offline.html'].includes(JSON.stringify(opts.url))); });
 
@@ -129,7 +169,7 @@ await t('ZIP 作成と検証', () => {
   if (has('unzip')) {
     execFileSync('unzip', ['-tq', zp]);
     const out = path.join(tmp, 'unz'); execFileSync('unzip', ['-q', zp, '-d', out]);
-    assert.equal(fs.readFileSync(path.join(out, 'kit/fastlane/metadata/ja/name.txt'), 'utf8'), files['fastlane/metadata/ja/name.txt']);
+    assert.equal(fs.readFileSync(path.join(out, 'kit/fastlane/metadata/ios/ja/name.txt'), 'utf8'), files['fastlane/metadata/ios/ja/name.txt']);
     assert.ok(fs.statSync(path.join(out, 'kit/setup.sh')).mode & 0o100, 'setup.sh 実行権限');
   }
   const broken = z.slice(); const nlen = new DataView(z.buffer).getUint16(26, true); broken[30 + nlen + 2] ^= 0xff; assert.equal(verifyZip(broken).ok, false);

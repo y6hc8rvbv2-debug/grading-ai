@@ -46,9 +46,10 @@ await page.waitForSelector('#dlCard:not(.hidden)', { timeout: 15000 });
 const stepText = await page.locator('#steps').innerText();
 console.log(stepText);
 if (/❌/.test(stepText)) fail('失敗した工程があります');
-if (!/8\/8 合格/.test(stepText)) fail('セルフテストが全合格でない');
+const m8 = stepText.match(/(\d+)\/(\d+) 合格/);
+if (!m8 || m8[1] !== m8[2]) fail('セルフテストが全合格でない');
 if ((await page.inputValue('#f_appName')) !== 'タスク自動化エージェント') fail('アプリ名の自動入力');
-console.log('スコア:', await page.locator('#scoreNum').innerText());
+console.log('スコア:', (await page.locator('#scores').innerText()).replace(/\s+/g, ' '));
 
 await page.fill('#f_appName', 'あ'.repeat(35));
 await page.click('#regenBtn');
@@ -65,6 +66,25 @@ await page.click('#regenBtn');
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 900, height: 1400 });
 await page.screenshot({ path: path.join(process.env.SHOT_DIR || '/tmp', 'desktop.png'), fullPage: true });
+
+// 申請先の切り替え：Google Play だけ → 両方
+await page.click('#storeSeg [data-store="android"]');
+await page.waitForFunction(() => /googleplay-kit/.test(document.querySelector('#dlNote').textContent) || document.querySelectorAll('#scores .lbl').length === 1, null, { timeout: 10000 });
+await page.waitForTimeout(500);
+const lbls = await page.locator('#scores .lbl').allInnerTexts();
+if (lbls.length !== 1 || !/Google Play/.test(lbls[0])) fail('Google Play だけに切り替わらない: ' + lbls);
+if (await page.locator('#f_keywords').isVisible()) fail('Google Play のときに App Store 専用欄が表示されている');
+if (!(await page.locator('#f_shortDescription').isVisible())) fail('Google Play の簡単な説明欄が表示されない');
+const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#dlBtn')]);
+if (!/googleplay-kit\.zip$/.test(dl2.suggestedFilename())) fail('ZIP名: ' + dl2.suggestedFilename());
+await page.screenshot({ path: path.join(process.env.SHOT_DIR || '/tmp', 'play.png'), fullPage: true });
+console.log('✅ Google Play に切り替え', dl2.suggestedFilename());
+await page.click('#storeSeg [data-store="both"]');
+await page.waitForFunction(() => document.querySelectorAll('#scores .lbl').length === 2, null, { timeout: 10000 });
+console.log('✅ 両方に切り替え', (await page.locator('#scores').innerText()).replace(/\s+/g, ' '));
+await page.goto(base + '/appstore-agent/?store=ios');
+if ((await page.locator('#appTitle').innerText()) !== 'App Store 申請エージェント') fail('?store=ios が効かない');
+console.log('✅ URL指定で App Store 版として開ける');
 
 // 読み取り失敗でも止まらずに最後まで進むか
 await page.fill('#url', 'https://broken.example.com/');

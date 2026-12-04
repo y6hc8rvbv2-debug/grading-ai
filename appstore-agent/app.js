@@ -1,11 +1,49 @@
-// App Store 申請エージェント：画面の動き
+// ストア申請エージェント（App Store / Google Play 切り替え式）：画面の動き
 // 方針：途中で利用者に質問しない。全工程を一気に走らせ、確認が必要な点は最後にまとめて見せる。
-import { CATEGORIES, LIMITS, deriveDefaults, runChecks, scoreChecks, selfImprove } from './generator.js';
+import { CATEGORIES, LIMITS, PLATFORMS, PLAY_TRACKS, deriveDefaults, runChecks, scoreChecks, selfImprove } from './generator.js';
 import { makeZip, verifyZip } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['appName', 'subtitle', 'bundleId', 'version', 'category', 'releaseMode', 'privacyUrl', 'supportUrl', 'keywords', 'promo', 'description'];
-const state = { analysis: null, opts: null, files: null, zip: null, running: false, lastRun: 0 };
+const FIELDS = ['appName', 'subtitle', 'shortDescription', 'bundleId', 'version', 'category', 'releaseMode', 'playTrack', 'privacyUrl', 'supportUrl', 'keywords', 'promo', 'description'];
+const STORE_SETS = { ios: ['ios'], android: ['android'], both: ['ios', 'android'] };
+const state = { analysis: null, opts: null, files: null, zip: null, running: false, lastRun: 0, store: 'both' };
+
+for (const [id, label] of PLAY_TRACKS) {
+  const o = document.createElement('option');
+  o.value = id; o.textContent = label;
+  $('f_playTrack').appendChild(o);
+}
+
+// ---------- 申請先の切り替え（App Store / Google Play / 両方） ----------
+const platforms = () => STORE_SETS[state.store];
+function applyStore(store, { regenerate = true } = {}) {
+  if (!STORE_SETS[store]) store = 'both';
+  state.store = store;
+  try { localStorage.setItem('storeAgent.store', store); } catch { /* 保存できない環境では無視 */ }
+  document.querySelectorAll('#storeSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.store === store)));
+  document.querySelectorAll('[data-pf]').forEach((e) => e.classList.toggle('hidden', !platforms().includes(e.dataset.pf)));
+  $('appTitle').textContent = store === 'both' ? 'ストア申請エージェント' : `${PLATFORMS[store]} 申請エージェント`;
+  document.title = $('appTitle').textContent;
+  renderTodo();
+  if (regenerate && state.analysis && !state.running) {
+    state.running = true;
+    generate({ ...readForm(), platforms: platforms() }, false).finally(() => { state.running = false; });
+  }
+}
+function renderTodo() {
+  const pf = platforms();
+  const ios = pf.includes('ios');
+  const android = pf.includes('android');
+  const list = $('todoList'); list.textContent = '';
+  const li1 = el('li');
+  li1.append(el('strong', '', 'ZIP を展開して、ターミナルで bash setup.sh'), el('br'),
+    el('span', 'note', `${[ios && 'Apple の APIキー・連絡先', android && 'Google Play の鍵（JSON）'].filter(Boolean).join('と')}を聞かれるので答えるだけ（約5分）。${android ? 'Android の署名鍵は自動で作ります。' : ''}GitHub への登録・送信・自動処理の開始まで全部やります。`));
+  const li2 = el('li');
+  li2.append(el('strong', '', `画面の案内どおり、${[ios && 'App Store Connect', android && 'Play Console'].filter(Boolean).join(' と ')} で初回の設定をする`), el('br'),
+    el('span', 'note', `回答例は ${[ios && 'docs/manual-steps-ios.md', android && 'docs/manual-steps-android.md'].filter(Boolean).join(' / ')} に記入済み（${ios && android ? '約30分' : ios ? '約10分' : '約20分'}）。${android ? 'Google Play は初回だけアプリ本体の手動アップロードが必要です（ファイルは自動でダウンロード済み）。' : ''}Enter を押すと残りは全自動で進みます。`));
+  list.append(li1, li2);
+  $('needNote').textContent = '必要なもの：' + [ios && 'Apple Developer Program 登録', android && 'Google Play Console 登録', 'GitHub アカウント', 'GitHub CLI（gh）'].filter(Boolean).join(' / ') + (ios ? '。Mac は不要です（iOS のビルドは GitHub のMacで行います）。' : '。');
+}
 
 for (const [id, label] of CATEGORIES) {
   const o = document.createElement('option');
@@ -22,7 +60,7 @@ const STEPS = [
   ['fetch', 'ページを読み取り・解析'],
   ['meta', '申請情報（名前・説明文・キーワード等）を自動作成'],
   ['review', '審査で止まりそうな点を予測'],
-  ['build', '申請キット（iOS化・自動申請パイプライン）を生成'],
+  ['build', '申請キット（アプリ化・自動申請パイプライン）を生成'],
   ['improve', '生成物を検証 → 自動修正 → 再検証'],
   ['zip', 'ZIP を作成し、中身を読み直して確認'],
   ['selftest', 'アプリ自身の機能セルフテスト'],
@@ -102,7 +140,7 @@ async function runAgent(ev) {
 
     // 3
     step('meta', 'run');
-    const opts = deriveDefaults(analysis);
+    const opts = deriveDefaults(analysis, platforms());
     const ov = { appName: $('optName').value.trim(), bundleId: $('optBundle').value.trim(), privacyUrl: $('optPrivacy').value.trim() };
     for (const [k, v] of Object.entries(ov)) if (v) opts[k] = v;
     step('meta', 'ok', `${opts.appName} / ${opts.bundleId} / ${CATEGORIES.find(([id]) => id === opts.category)[1]}`);
@@ -141,7 +179,8 @@ async function generate(inputOpts, fromStart) {
   await tick();
 
   step('zip', 'run');
-  const folder = (state.opts.appName.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-|-$/g, '') || state.opts.bundleId.replace(/[^A-Za-z0-9]+/g, '-')) + '-appstore-kit';
+  const suffix = { ios: 'appstore-kit', android: 'googleplay-kit', both: 'store-kit' }[state.store];
+  const folder = (state.opts.appName.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-|-$/g, '') || state.opts.bundleId.replace(/[^A-Za-z0-9]+/g, '-')) + '-' + suffix;
   state.zip = makeZip(state.files, folder);
   state.zipName = folder + '.zip';
   const v = verifyZip(state.zip);
@@ -161,7 +200,12 @@ async function generate(inputOpts, fromStart) {
 }
 
 function renderChecks(checks, remaining) {
-  $('scoreNum').textContent = String(scoreChecks(checks));
+  const sc = $('scores'); sc.textContent = '';
+  for (const pf of platforms()) {
+    const d = el('div');
+    d.append(el('div', 'lbl', (pf === 'ios' ? '🍎 ' : '🤖 ') + PLATFORMS[pf]), el('div', 'num', String(scoreChecks(checks, pf))));
+    sc.appendChild(d);
+  }
   const order = { block: 0, warn: 1, auto: 2, ok: 3 };
   const label = { block: '要対応', warn: '注意', auto: '自動対応', ok: 'OK' };
   const box = $('checks'); box.textContent = '';
@@ -169,7 +213,10 @@ function renderChecks(checks, remaining) {
   all.sort((a, b) => order[a.level] - order[b.level]);
   for (const c of all) {
     const d = el('div', 'chk ' + c.level);
-    const body = el('div'); body.append(el('div', 't', c.title)); if (c.detail) body.append(el('div', 'd', c.detail));
+    const body = el('div');
+    const t = el('div', 't', c.title);
+    if (c.platform && c.platform !== 'common' && platforms().length > 1) t.append(el('span', 'pf', c.platform === 'ios' ? '🍎 App Store' : '🤖 Google Play'));
+    body.append(t); if (c.detail) body.append(el('div', 'd', c.detail));
     d.append(el('span', 'tag ' + c.level, label[c.level]), body);
     box.appendChild(d);
   }
@@ -185,7 +232,7 @@ function fillForm(o) {
   updateCounts();
 }
 function readForm() {
-  const o = { ...state.opts };
+  const o = { ...state.opts, platforms: platforms() };
   for (const f of FIELDS) o[f] = $('f_' + f).value.trim();
   return o;
 }
@@ -235,6 +282,16 @@ async function selfTest() {
   await t('審査予測（ログイン検出→デモアカウント注意）', () => runChecks(sample, deriveDefaults(sample)).some((c) => c.id === 'demo'));
   await t('申請キットの必須ファイル', () => selfImprove(sample, deriveDefaults(sample)).remaining.length === 0);
   await t('今回のキットに秘密情報・個人情報が含まれていない', () => !Object.values(state.files).some((b) => /-----BEGIN [A-Z ]*PRIVATE KEY/.test(b)));
+  await t('Google Play 版の生成（iPhone等の言葉を自動で置き換え）', () => {
+    const o = deriveDefaults(sample, ['android']); o.description += ' iPhoneでも使えます';
+    const r = selfImprove(sample, o);
+    return r.remaining.length === 0 && r.files['.github/workflows/googleplay.yml'] && !r.files['.github/workflows/appstore.yml'] && !/iphone/i.test(r.files['fastlane/metadata/android/ja-JP/full_description.txt']);
+  });
+  await t('両ストア同時の生成', () => {
+    const r = selfImprove(sample, deriveDefaults(sample, ['ios', 'android']));
+    return r.remaining.length === 0 && r.files['.github/workflows/googleplay.yml'] && r.files['.github/workflows/appstore.yml'];
+  });
+  await t('アプリIDを両ストア共通の形に自動修正', () => { const o = deriveDefaults(sample); o.bundleId = 'Com.My-App.new'; return /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){2,}$/.test(selfImprove(sample, o).opts.bundleId); });
   await t('ZIP の作成と読み直し', () => verifyZip(state.zip).ok, () => { state.zip = makeZip(state.files, state.zipName.replace(/\.zip$/, '')); });
   await t('ダウンロード機能', () => typeof URL.createObjectURL === 'function' && typeof Blob === 'function');
   await t('解析サーバーとの通信', async () => {
@@ -249,7 +306,7 @@ $('startForm').addEventListener('submit', runAgent);
 $('regenBtn').addEventListener('click', async () => {
   if (!state.analysis || state.running) return;
   state.running = true; $('regenBtn').disabled = true;
-  try { await generate(readForm(), false); } finally { state.running = false; $('regenBtn').disabled = false; }
+  try { await generate({ ...readForm(), platforms: platforms() }, false); } finally { state.running = false; $('regenBtn').disabled = false; }
 });
 $('dlBtn').addEventListener('click', () => {
   if (!state.zip) return;
@@ -259,6 +316,11 @@ $('dlBtn').addEventListener('click', () => {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
-const qp = new URLSearchParams(location.search).get('url');
+document.querySelectorAll('#storeSeg button').forEach((b) => b.addEventListener('click', () => applyStore(b.dataset.store)));
+const qs = new URLSearchParams(location.search);
+let saved = null;
+try { saved = localStorage.getItem('storeAgent.store'); } catch { /* noop */ }
+applyStore(qs.get('store') || saved || 'both', { regenerate: false });
+const qp = qs.get('url');
 if (qp && /^https:\/\//.test(qp)) $('url').value = qp.slice(0, 2048);
 $('iconPrev').addEventListener('error', () => show('iconPrev', false));

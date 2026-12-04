@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <meta name="referrer" content="no-referrer" />
-<title>App Store 申請エージェント</title>
-<meta name="description" content="完成したWebアプリのURLを貼るだけで、App Store 審査提出までの作業を一気に進めるエージェント" />
+<title>ストア申請エージェント</title>
+<meta name="description" content="完成したWebアプリのURLを貼るだけで、App Store・Google Play への申請作業を一気に進めるエージェント" />
 <style>
   :root{
     --bg:#f4f6fb; --panel:#fff; --panel-2:#f8fafc; --ink:#1f2430; --muted:#5b6475; --line:#e4e8f0;
@@ -68,6 +68,12 @@
   .note{font-size:13px;color:var(--muted)}
   .log{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--panel-2);border-radius:12px;padding:12px;white-space:pre-wrap;max-height:260px;overflow:auto}
   .icon-prev{width:56px;height:56px;border-radius:14px;object-fit:cover;background:var(--chip)}
+  .seg{display:inline-flex;background:var(--chip);border-radius:14px;padding:4px;gap:4px;margin-top:16px;flex-wrap:wrap}
+  .seg button{background:transparent;color:var(--muted);padding:9px 16px;border-radius:10px;font-size:15px}
+  .seg button[aria-checked="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .pf{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--muted);margin-left:6px;vertical-align:1px}
+  .scores{display:flex;gap:22px;flex-wrap:wrap}
+  .scores .lbl{font-size:12.5px;color:var(--muted);font-weight:700}
   .pill{display:inline-block;background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;color:var(--muted);margin:2px}
 </style>
 </head>
@@ -76,10 +82,15 @@
   <header>
     <div class="logo">🚀</div>
     <div>
-      <h1>App Store 申請エージェント</h1>
-      <p class="sub">完成したWebアプリのURLを貼るだけ。審査提出までの作業を、止まらずに一気に進めます。</p>
+      <h1 id="appTitle">ストア申請エージェント</h1>
+      <p class="sub">完成したWebアプリのURLを貼るだけ。ストア申請までの作業を、止まらずに一気に進めます。</p>
     </div>
   </header>
+  <div class="seg" role="radiogroup" aria-label="申請先の切り替え" id="storeSeg">
+    <button type="button" role="radio" data-store="ios" aria-checked="false">🍎 App Store</button>
+    <button type="button" role="radio" data-store="android" aria-checked="false">🤖 Google Play</button>
+    <button type="button" role="radio" data-store="both" aria-checked="true">🍎🤖 両方まとめて</button>
+  </div>
 
   <div class="card">
     <h2>① アプリのURLを貼り付け</h2>
@@ -96,7 +107,7 @@
         <div><label for="optAccess">アクセスコード（管理者が設定した場合のみ）</label><input id="optAccess" type="password" maxlength="200" autocomplete="off" /></div>
       </div>
     </details>
-    <p class="note">🔒 このページは URL を読み取るだけです。Apple の鍵・パスワード・連絡先は<strong>ここには入力しません</strong>（最後にあなたのPCから GitHub の暗号化金庫へ直接登録します）。</p>
+    <p class="note">🔒 このページは URL を読み取るだけです。ストアの鍵・パスワード・連絡先は<strong>ここには入力しません</strong>（最後にあなたのPCから GitHub の暗号化金庫へ直接登録します）。</p>
     <div id="startErr" class="err hidden" role="alert"></div>
   </div>
 
@@ -109,7 +120,7 @@
     <h2>③ 審査予測</h2>
     <div class="score">
       <img id="iconPrev" class="icon-prev hidden" alt="" referrerpolicy="no-referrer" />
-      <div><div class="num" id="scoreNum">–</div><div class="note">通過しやすさの目安（100点満点）</div></div>
+      <div><div class="scores" id="scores"></div><div class="note">通過しやすさの目安（100点満点）</div></div>
       <div id="summaryPills"></div>
     </div>
     <div id="checks"></div>
@@ -119,18 +130,20 @@
     <h2>④ 確認・編集 <span class="note">（自動で入力済み。直したら「再生成」）</span></h2>
     <div class="grid">
       <div><label for="f_appName">アプリ名 <span class="count" data-for="f_appName" data-max="30"></span></label><input id="f_appName" maxlength="60" /></div>
-      <div><label for="f_subtitle">サブタイトル <span class="count" data-for="f_subtitle" data-max="30"></span></label><input id="f_subtitle" maxlength="60" /></div>
-      <div><label for="f_bundleId">バンドルID</label><input id="f_bundleId" maxlength="155" /></div>
+      <div data-pf="ios"><label for="f_subtitle">サブタイトル（App Store） <span class="count" data-for="f_subtitle" data-max="30"></span></label><input id="f_subtitle" maxlength="60" /></div>
+      <div data-pf="android"><label for="f_shortDescription">簡単な説明（Google Play） <span class="count" data-for="f_shortDescription" data-max="80"></span></label><input id="f_shortDescription" maxlength="160" /></div>
+      <div><label for="f_bundleId">アプリID（バンドルID / パッケージ名）</label><input id="f_bundleId" maxlength="155" /></div>
       <div><label for="f_version">バージョン</label><input id="f_version" maxlength="20" /></div>
       <div><label for="f_category">カテゴリ</label><select id="f_category"></select></div>
-      <div><label for="f_releaseMode">審査通過後の公開</label>
+      <div data-pf="android"><label for="f_playTrack">Google Play の配信先</label><select id="f_playTrack"></select></div>
+      <div data-pf="ios"><label for="f_releaseMode">App Store 審査通過後の公開</label>
         <select id="f_releaseMode"><option value="manual">自分で公開ボタンを押す（安全）</option><option value="auto">自動で公開する（最速）</option></select></div>
       <div><label for="f_privacyUrl">プライバシーポリシーURL（必須）</label><input id="f_privacyUrl" type="url" maxlength="2048" /></div>
       <div><label for="f_supportUrl">サポートURL</label><input id="f_supportUrl" type="url" maxlength="2048" /></div>
     </div>
-    <div style="margin-top:12px"><label for="f_keywords">キーワード（カンマ区切り） <span class="count" data-for="f_keywords" data-max="100"></span></label><input id="f_keywords" maxlength="200" /></div>
-    <div style="margin-top:12px"><label for="f_promo">プロモーションテキスト <span class="count" data-for="f_promo" data-max="170"></span></label><textarea id="f_promo" maxlength="400" style="min-height:70px"></textarea></div>
-    <div style="margin-top:12px"><label for="f_description">説明文 <span class="count" data-for="f_description" data-max="4000"></span></label><textarea id="f_description" maxlength="5000" style="min-height:220px"></textarea></div>
+    <div style="margin-top:12px" data-pf="ios"><label for="f_keywords">キーワード（App Store・カンマ区切り） <span class="count" data-for="f_keywords" data-max="100"></span></label><input id="f_keywords" maxlength="200" /></div>
+    <div style="margin-top:12px" data-pf="ios"><label for="f_promo">プロモーションテキスト（App Store） <span class="count" data-for="f_promo" data-max="170"></span></label><textarea id="f_promo" maxlength="400" style="min-height:70px"></textarea></div>
+    <div style="margin-top:12px"><label for="f_description">説明文（共通。ストアごとに書けない言葉は自動で置き換え） <span class="count" data-for="f_description" data-max="4000"></span></label><textarea id="f_description" maxlength="5000" style="min-height:220px"></textarea></div>
     <div class="row" style="margin-top:14px"><button id="regenBtn" class="secondary" type="button">再生成（検証→自動修正も再実行）</button></div>
   </div>
 
@@ -139,11 +152,8 @@
     <div class="row"><button id="dlBtn" type="button">📦 申請キットをダウンロード（ZIP）</button></div>
     <p class="note" id="dlNote"></p>
     <h2 style="margin-top:18px">あなたの作業はこれだけ</h2>
-    <ol class="todo">
-      <li><strong>ZIP を展開して、ターミナルで <code>bash setup.sh</code></strong><br><span class="note">Apple の APIキー・連絡先を聞かれるので答えるだけ（約5分）。GitHub への登録・送信・自動処理の開始まで全部やります。</span></li>
-      <li><strong>画面の案内どおり App Store Connect で4項目を選ぶ（初回のみ）</strong><br><span class="note">回答例は <code>docs/manual-steps.md</code> に記入済み（約10分）。Enter を押すと残りは全自動で審査提出まで進みます。</span></li>
-    </ol>
-    <p class="note">必要なもの：Apple Developer Program 登録 / GitHub アカウント / GitHub CLI（gh）。Mac は不要です（ビルドは GitHub のMacで行います）。</p>
+    <ol class="todo" id="todoList"></ol>
+    <p class="note" id="needNote"></p>
   </div>
 
   <div id="selfCard" class="card hidden">
