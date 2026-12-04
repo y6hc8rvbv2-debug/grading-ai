@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<title>App Store 申請エージェント</title>
+<meta name="description" content="完成したWebアプリのURLを貼るだけで、App Store 審査提出までの作業を一気に進めるエージェント" />
+<style>
+  :root{
+    --bg:#f4f6fb; --panel:#fff; --panel-2:#f8fafc; --ink:#1f2430; --muted:#5b6475; --line:#e4e8f0;
+    --brand:#3b5bdb; --brand-ink:#fff; --ok:#1a9d6a; --ok-bg:#e6f7ef; --warn:#b86e00; --warn-bg:#fff4e0;
+    --danger:#d6336c; --danger-bg:#fde8ef; --auto:#6741d9; --auto-bg:#f0ebff; --chip:#eef1f7;
+    --shadow:0 6px 24px rgba(20,30,60,.08); --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f131c; --panel:#161c28; --panel-2:#1b2230; --ink:#e9edf5; --muted:#9aa4b8; --line:#2a3344;
+      --brand:#5b7bff; --brand-ink:#0b1020; --ok:#39d08c; --ok-bg:#122b22; --warn:#f0a93b; --warn-bg:#2e2412;
+      --danger:#ff6b9d; --danger-bg:#331320; --auto:#a78bfa; --auto-bg:#231a3d; --chip:#222a3a; --shadow:0 6px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;-webkit-text-size-adjust:100%}
+  .wrap{max-width:880px;margin:0 auto;padding:28px 16px 80px}
+  header{display:flex;gap:12px;align-items:center}
+  .logo{font-size:34px}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:18px}
+  h2{font-size:17px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input,select,textarea{font:inherit;color:var(--ink);background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:1px}
+  textarea{min-height:120px;resize:vertical}
+  .url{flex:1 1 380px;font-size:16px}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 20px;cursor:pointer;background:var(--brand);color:var(--brand-ink)}
+  button.secondary{background:var(--chip);color:var(--ink)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .count{float:right;font-weight:400}
+  .count.over{color:var(--danger);font-weight:700}
+  .steps{list-style:none;margin:0;padding:0}
+  .steps li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .steps li:last-child{border-bottom:0}
+  .st{width:24px;text-align:center;flex:none}
+  .steps .msg{color:var(--muted);font-size:13px}
+  .spin{display:inline-block;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .score{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+  .score .num{font-size:44px;font-weight:800;color:var(--brand)}
+  .chk{display:flex;gap:10px;padding:10px 12px;border-radius:12px;margin:8px 0}
+  .chk.block{background:var(--danger-bg)} .chk.warn{background:var(--warn-bg)} .chk.ok{background:var(--ok-bg)} .chk.auto{background:var(--auto-bg)}
+  .chk .t{font-weight:700} .chk .d{font-size:13px;color:var(--muted)}
+  .tag{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;align-self:flex-start}
+  .tag.block{background:var(--danger);color:#fff} .tag.warn{background:var(--warn);color:#fff} .tag.ok{background:var(--ok);color:#fff} .tag.auto{background:var(--auto);color:#fff}
+  .todo{counter-reset:t;list-style:none;padding:0;margin:0}
+  .todo li{counter-increment:t;position:relative;padding:10px 0 10px 44px}
+  .todo li::before{content:counter(t);position:absolute;left:0;top:8px;width:30px;height:30px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font-weight:800}
+  code{background:var(--chip);padding:2px 6px;border-radius:6px;font-size:13px}
+  .hidden{display:none!important}
+  .err{background:var(--danger-bg);color:var(--ink);padding:12px;border-radius:12px;margin-top:12px}
+  .note{font-size:13px;color:var(--muted)}
+  .log{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--panel-2);border-radius:12px;padding:12px;white-space:pre-wrap;max-height:260px;overflow:auto}
+  .icon-prev{width:56px;height:56px;border-radius:14px;object-fit:cover;background:var(--chip)}
+  .pill{display:inline-block;background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;color:var(--muted);margin:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🚀</div>
+    <div>
+      <h1>App Store 申請エージェント</h1>
+      <p class="sub">完成したWebアプリのURLを貼るだけ。審査提出までの作業を、止まらずに一気に進めます。</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>① アプリのURLを貼り付け</h2>
+    <form id="startForm" class="row" autocomplete="off">
+      <input id="url" class="url" type="url" inputmode="url" placeholder="https://your-app.example.com" required maxlength="2048" aria-label="アプリのURL" />
+      <button id="startBtn" type="submit">エージェント開始</button>
+    </form>
+    <details>
+      <summary>詳細設定（ふつうは空欄でOK・自動で決めます）</summary>
+      <div class="grid" style="margin-top:12px">
+        <div><label for="optName">アプリ名</label><input id="optName" maxlength="60" placeholder="自動" /></div>
+        <div><label for="optBundle">バンドルID</label><input id="optBundle" maxlength="155" placeholder="自動（例: com.example.app）" /></div>
+        <div><label for="optPrivacy">プライバシーポリシーURL</label><input id="optPrivacy" type="url" maxlength="2048" placeholder="自動で探します" /></div>
+        <div><label for="optAccess">アクセスコード（管理者が設定した場合のみ）</label><input id="optAccess" type="password" maxlength="200" autocomplete="off" /></div>
+      </div>
+    </details>
+    <p class="note">🔒 このページは URL を読み取るだけです。Apple の鍵・パスワード・連絡先は<strong>ここには入力しません</strong>（最後にあなたのPCから GitHub の暗号化金庫へ直接登録します）。</p>
+    <div id="startErr" class="err hidden" role="alert"></div>
+  </div>
+
+  <div id="runCard" class="card hidden" aria-live="polite">
+    <h2>② エージェントの作業状況</h2>
+    <ol id="steps" class="steps"></ol>
+  </div>
+
+  <div id="resultCard" class="card hidden">
+    <h2>③ 審査予測</h2>
+    <div class="score">
+      <img id="iconPrev" class="icon-prev hidden" alt="" referrerpolicy="no-referrer" />
+      <div><div class="num" id="scoreNum">–</div><div class="note">通過しやすさの目安（100点満点）</div></div>
+      <div id="summaryPills"></div>
+    </div>
+    <div id="checks"></div>
+  </div>
+
+  <div id="editCard" class="card hidden">
+    <h2>④ 確認・編集 <span class="note">（自動で入力済み。直したら「再生成」）</span></h2>
+    <div class="grid">
+      <div><label for="f_appName">アプリ名 <span class="count" data-for="f_appName" data-max="30"></span></label><input id="f_appName" maxlength="60" /></div>
+      <div><label for="f_subtitle">サブタイトル <span class="count" data-for="f_subtitle" data-max="30"></span></label><input id="f_subtitle" maxlength="60" /></div>
+      <div><label for="f_bundleId">バンドルID</label><input id="f_bundleId" maxlength="155" /></div>
+      <div><label for="f_version">バージョン</label><input id="f_version" maxlength="20" /></div>
+      <div><label for="f_category">カテゴリ</label><select id="f_category"></select></div>
+      <div><label for="f_releaseMode">審査通過後の公開</label>
+        <select id="f_releaseMode"><option value="manual">自分で公開ボタンを押す（安全）</option><option value="auto">自動で公開する（最速）</option></select></div>
+      <div><label for="f_privacyUrl">プライバシーポリシーURL（必須）</label><input id="f_privacyUrl" type="url" maxlength="2048" /></div>
+      <div><label for="f_supportUrl">サポートURL</label><input id="f_supportUrl" type="url" maxlength="2048" /></div>
+    </div>
+    <div style="margin-top:12px"><label for="f_keywords">キーワード（カンマ区切り） <span class="count" data-for="f_keywords" data-max="100"></span></label><input id="f_keywords" maxlength="200" /></div>
+    <div style="margin-top:12px"><label for="f_promo">プロモーションテキスト <span class="count" data-for="f_promo" data-max="170"></span></label><textarea id="f_promo" maxlength="400" style="min-height:70px"></textarea></div>
+    <div style="margin-top:12px"><label for="f_description">説明文 <span class="count" data-for="f_description" data-max="4000"></span></label><textarea id="f_description" maxlength="5000" style="min-height:220px"></textarea></div>
+    <div class="row" style="margin-top:14px"><button id="regenBtn" class="secondary" type="button">再生成（検証→自動修正も再実行）</button></div>
+  </div>
+
+  <div id="dlCard" class="card hidden">
+    <h2>⑤ 申請キットを受け取って実行</h2>
+    <div class="row"><button id="dlBtn" type="button">📦 申請キットをダウンロード（ZIP）</button></div>
+    <p class="note" id="dlNote"></p>
+    <h2 style="margin-top:18px">あなたの作業はこれだけ</h2>
+    <ol class="todo">
+      <li><strong>ZIP を展開して、ターミナルで <code>bash setup.sh</code></strong><br><span class="note">Apple の APIキー・連絡先を聞かれるので答えるだけ（約5分）。GitHub への登録・送信・自動処理の開始まで全部やります。</span></li>
+      <li><strong>画面の案内どおり App Store Connect で4項目を選ぶ（初回のみ）</strong><br><span class="note">回答例は <code>docs/manual-steps.md</code> に記入済み（約10分）。Enter を押すと残りは全自動で審査提出まで進みます。</span></li>
+    </ol>
+    <p class="note">必要なもの：Apple Developer Program 登録 / GitHub アカウント / GitHub CLI（gh）。Mac は不要です（ビルドは GitHub のMacで行います）。</p>
+  </div>
+
+  <div id="selfCard" class="card hidden">
+    <h2>🔁 自己チェック（作った物を自分で検証し、直せる所は自動で直します）</h2>
+    <div id="selfLog" class="log"></div>
+  </div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

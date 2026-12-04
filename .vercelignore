@@ -8,3 +8,10 @@ security-guard/.env
 security-guard/.env.example
 security-guard/.gitignore
 security-guard/CLAUDE.md
+appstore-agent/package.json
+appstore-agent/lib
+appstore-agent/tests
+appstore-agent/.env
+appstore-agent/.env.example
+appstore-agent/.gitignore
+appstore-agent/CLAUDE.md

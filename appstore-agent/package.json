@@ -1,0 +1,12 @@
+{
+  "name": "appstore-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:pii": "pii-shield-check",
+    "test": "node tests/run-all.mjs"
+  },
+  "dependencies": {
+    "pii-shield": "github:y6hc8rvbv2-debug/pii-shield"
+  }
+}

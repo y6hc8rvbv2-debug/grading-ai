@@ -1,0 +1,49 @@
+# App Store 申請エージェント：push のたびに全機能テスト・個人情報チェック・脆弱性チェックを自動実行
+name: appstore-agent-check
+on:
+  push:
+    paths: ["appstore-agent/**", "api/appstore-analyze.js", ".github/workflows/appstore-agent-check.yml"]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: appstore-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: pip install pyyaml
+      - name: 全機能の自動テスト
+        run: node tests/run-all.mjs
+      - name: 画面の通しテスト
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          node tests/e2e.mjs
+      - name: 個人情報の扱いチェック（PII Shield）
+        run: |
+          npm install --no-audit --no-fund
+          npx pii-shield-check
+      - name: ライブラリの既知の脆弱性チェック
+        run: npm audit --omit=dev --audit-level=high
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript
+      - uses: github/codeql-action/analyze@v3
