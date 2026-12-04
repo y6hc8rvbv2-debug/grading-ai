@@ -42,6 +42,7 @@ function mockRes() {
   r.setHeader = (k, v) => { r.headers[k] = v; };
   return r;
 }
+await t('HTML解析: 無いものは空のまま', () => { const p = parseHtml('<html><title>x</title></html>', 'https://a.example.com/'); assert.equal(p.ogImage, ''); assert.equal(p.manifestHref, ''); });
 await t('API: GETは405', async () => { const r = mockRes(); await handler({ method: 'GET', headers: {} }, r); assert.equal(r.code, 405); });
 await t('API: 危険なURLは400', async () => {
   for (const url of ['http://localhost', 'https://169.254.169.254/latest', 'not a url']) {

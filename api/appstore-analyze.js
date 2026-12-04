@@ -134,7 +134,7 @@ export function parseHtml(html, baseUrl) {
     const m = metas.find((a) => (a.name || a.property || '').toLowerCase() === key);
     return m ? m.content : '';
   };
-  const abs = (h) => { try { const u = new URL(h, baseUrl); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+  const abs = (h) => { if (!h || !String(h).trim()) return ''; try { const u = new URL(h, baseUrl); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
   const titleM = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const htmlLang = (html.match(/<html\b[^>]*\blang\s*=\s*["']?([a-zA-Z-]+)/i) || [])[1] || '';
 
