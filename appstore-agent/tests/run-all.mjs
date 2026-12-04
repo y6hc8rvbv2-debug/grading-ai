@@ -75,7 +75,12 @@ await t('初期値の推測', () => {
   assert.equal(o.bundleId, 'com.example.agent.app');
   assert.equal(o.category, 'PRODUCTIVITY');
   assert.ok(o.keywords.length > 0 && Array.from(o.keywords).length <= LIMITS.keywords);
-  assert.equal(deriveDefaults(shared).bundleId, 'com.mycoolapp.app');
+  assert.equal(deriveDefaults(shared).bundleId, 'com.my.app');
+  const hashed = { ok: true, finalUrl: 'https://grading-kow6s9kiy-y6hc8rvbv2-debugs-projects.vercel.app/x/', page: { title: 'Task Pilot', signals: {} }, manifest: null };
+  assert.equal(deriveDefaults(hashed).bundleId, 'com.taskpilot.app');
+  const jp = { ok: true, finalUrl: 'https://grading-kow6s9kiy-y6hc8rvbv2-debugs-projects.vercel.app/x/', page: { title: '守りダッシュボード', description: '不正ログイン検知とフィッシング判定', signals: {} }, manifest: null };
+  assert.equal(deriveDefaults(jp).bundleId, 'com.grading.app');
+  assert.equal(deriveDefaults(jp).category, 'UTILITIES');
 });
 await t('審査予測', () => {
   const ids = runChecks(analysis, deriveDefaults(analysis)).map((c) => c.level + ':' + c.id);

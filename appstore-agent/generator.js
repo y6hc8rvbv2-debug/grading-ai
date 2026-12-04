@@ -56,7 +56,12 @@ export function deriveDefaults(analysis) {
   let bundleId;
   const labels = host.replace(/^www\./, '').split('.').map((l) => l.replace(/[^A-Za-z0-9-]/g, '')).filter(Boolean);
   if (!labels.length) bundleId = 'com.example.' + slug(name).replace(/-/g, '');
-  else if (SHARED_HOSTS.test(host)) bundleId = 'com.' + (labels[0].replace(/-/g, '') || 'webapp') + '.app';
+  else if (SHARED_HOSTS.test(host)) {
+    // 共有ホスト（vercel.app 等）は URL がランダム文字を含むため、アプリ名かURL先頭の単語から短く作る
+    const fromName = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/^\d+/, '');
+    const fromHost = (labels[0].split('-')[0] || '').toLowerCase().replace(/^\d+/, '');
+    bundleId = 'com.' + ((fromName.length >= 3 ? fromName : fromHost) || 'webapp').slice(0, 20) + '.app';
+  }
   else bundleId = labels.slice().reverse().join('.') + '.app';
   bundleId = bundleId.toLowerCase().replace(/\.(\d)/g, '.a$1');
 
@@ -92,6 +97,7 @@ export function guessCategory(analysis) {
   const mfc = ((analysis && analysis.manifest && analysis.manifest.categories) || []).join(' ');
   const t = [p.title, p.description, (p.headings || []).join(' '), p.textSample, mfc].join(' ').toLowerCase();
   const rules = [
+    ['UTILITIES', /セキュリティ|不正ログイン|不正アクセス|フィッシング|security|phishing|vpn/],
     ['EDUCATION', /教育|学習|勉強|テスト|採点|小学|中学|受験|education|learn|quiz|school/],
     ['HEALTH_AND_FITNESS', /健康|運動|フィットネス|ダイエット|睡眠|health|fitness|workout/],
     ['MEDICAL', /医療|病院|診療|薬|medical|clinic/],
