@@ -4,6 +4,7 @@ import { getDisplay, getState, db } from './store.js';
 import { requestAiConsent } from '../ui.jsx';
 import { demo } from './demo.js';
 import { apiUrl } from './platform.js';
+import { guardPayload } from './privacy.js';
 
 const TEXT_TASKS = new Set(['material', 'assistant']);
 
@@ -25,7 +26,16 @@ async function runDemo(task, payload, onText) {
   return { result: out, demo: true };
 }
 
-export async function runAi(task, payload, { onText, signal } = {}) {
+// すべてのAI呼び出しの入口。送信ガードを必ず通してから送る（呼び出し側の仮名化を忘れても実名は出ない）
+export async function runAi(task, payload, { onText, signal, extraNames = [] } = {}) {
+  const g = guardPayload(payload, getState(), extraNames);
+  if (g.leaks.length) throw new Error('個人情報を守るため、AIへの送信を中止しました。仮名に置き換えられない名前や連絡先が含まれています。入力内容を確認してください。');
+  const show = onText ? (t) => onText(g.restoreText(t)) : undefined; // 画面には実名で表示（端末の中だけ）
+  const out = await sendAi(task, g.safe, { onText: show, signal });
+  return { ...out, result: g.restoreDeep(out.result) };
+}
+
+async function sendAi(task, payload, { onText, signal } = {}) {
   if (getConfig().loaded && !getConfig().ai) return runDemo(task, payload, onText); // 見本はどこにも送信しない
   // 初めてAIを使う時に、送信先と送る内容を示して同意を得る
   if (!getState().profile?.aiConsentAt) {

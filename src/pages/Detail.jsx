@@ -4,7 +4,8 @@ import {
   FileText, Wand2, MessageSquare, Video, MessagesSquare, NotebookPen, Eye, HeartHandshake, BarChart3, History, Star, Pencil, Printer, Download, Share2,
   CalendarPlus, Upload, Trash2, Copy, Timer, Youtube, GraduationCap, Tag, X, Plus, Send, ArrowLeft, Cloud, Library,
 } from 'lucide-react';
-import { useStore, db } from '../lib/store.js';
+import { useStore, db, getState } from '../lib/store.js';
+import { anonymizeForSharing } from '../lib/privacy.js';
 import { href, navigate } from '../lib/router.js';
 import { useConfig, api } from '../lib/api.js';
 import { exportPlan, FORMATS, printPlan, planToIcs, googleCalendarLink, safeName } from '../lib/exporters.js';
@@ -171,12 +172,16 @@ function Comments({ p }) {
 
 function ShareModal({ open, onClose, p }) {
   if (!open) return null;
-  const { instructorName, schoolName, schoolEnvironment, studentCharacteristics, specialNeedsInfo, comments, reactions, ...pub } = p;
+  const { instructorName, schoolName, schoolEnvironment, studentCharacteristics, specialNeedsInfo, comments, reactions, ...rest } = p;
+  // 改善版などで指導案に入った児童生徒名は、リンクに入れる前に仮名へ置き換える（共有先では実名に戻らない）
+  let pub = null; let blocked = '';
+  try { pub = anonymizeForSharing(rest, getState()); } catch (e) { blocked = e.message; }
+  if (blocked) return <Modal open={open} onClose={onClose} title="共有リンク"><Notice tone="bad">{blocked}</Notice></Modal>;
   const d = LZString.compressToEncodedURIComponent(JSON.stringify(pub));
   const url = publicUrl(`/shared?d=${d}`);
   return (
     <Modal open={open} onClose={onClose} title="共有リンク">
-      <p className="text-sm text-mute mb-3">指導案の内容をリンクに埋め込みます（サーバーには保存しません）。指導者名・学校名・児童生徒の特徴などは含みません。</p>
+      <p className="text-sm text-mute mb-3">指導案の内容をリンクに埋め込みます（サーバーには保存しません）。指導者名・学校名・児童生徒の特徴などは含みません。児童生徒の名前は「生徒1」などの仮名に置き換えます。</p>
       <Textarea readOnly rows={3} value={url} className="text-xs font-mono" onFocus={(e) => e.target.select()} />
       <div className="flex gap-2 mt-3"><CopyButton text={url} label="リンクをコピー" /><Button variant="outline" size="sm" onClick={() => window.open(url, '_blank')}>開いて確認</Button></div>
       {url.length > 8000 && <Notice tone="warn" className="mt-3">リンクが長いため、一部のメールやチャットでは途中で切れることがあります。その場合はファイルで書き出して共有してください。</Notice>}
@@ -213,14 +218,17 @@ function PublishModal({ open, onClose, p }) {
   const s = useStore();
   const [price, setPrice] = useState(0);
   const [summary, setSummary] = useState('');
-  const [name, setName] = useState(s.profile?.name || '');
+  const [name, setName] = useState(''); // 個人情報の最小化：公開者名は自動で入れない（空欄なら「匿名の先生」）
   const [busy, setBusy] = useState(false);
   const mine = s.library.find((x) => x.planId === p.id);
   const evaluation = s.evaluations.filter((e) => e.planId === p.id).at(0)?.result;
   const publish = async () => {
     setBusy(true);
     try {
-      const item = await api('lib.publish', { plan: p, price, summary, publisherName: name, evaluation: evaluation ? { overallScore: evaluation.overallScore, overallAssessment: evaluation.overallAssessment } : null });
+      // 公開前に、指導案・紹介文・評価の文章に含まれる児童生徒名を仮名に置き換え、指導者名・学校名を除く
+      const { instructorName, schoolName, schoolEnvironment, studentCharacteristics, specialNeedsInfo, comments, reactions, ...rest } = p;
+      const safe = anonymizeForSharing({ plan: rest, summary, evaluation: evaluation ? { overallScore: evaluation.overallScore, overallAssessment: evaluation.overallAssessment } : null }, getState());
+      const item = await api('lib.publish', { ...safe, price, publisherName: name });
       db.add('library', { remoteId: item.id, planId: p.id, title: p.title, price });
       toast('ライブラリに公開しました'); onClose();
     } catch (e) { toast(e.message === 'STORE_NOT_CONFIGURED' ? '共有データの置き場が未設定のため公開できません' : e.message, 'bad'); } finally { setBusy(false); }
@@ -236,7 +244,7 @@ function PublishModal({ open, onClose, p }) {
       ) : (
         <div className="space-y-4">
           <Notice tone="mute">公開時、指導者名・学校名・学校環境・児童生徒の特徴・特別支援の記載は自動で取り除かれます。</Notice>
-          <Field label="公開する名前"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field>
+          <Field label="公開する名前" hint="空欄なら「匿名の先生」と表示。実名・学校名は入れないことをおすすめします"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="匿名の先生" /></Field>
           <Field label="紹介文"><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="この指導案の特長や、使ってみた感想" /></Field>
           <Field label="価格（円）" hint="0円で無料公開。有料は決済（Stripe）の設定が必要です"><Input type="number" min="0" step="100" value={price} onChange={(e) => setPrice(Math.max(0, Number(e.target.value) || 0))} /></Field>
           <Button className="w-full" icon={Upload} loading={busy} disabled={price > 0 && !cfg.stripe} onClick={publish}>公開する</Button>

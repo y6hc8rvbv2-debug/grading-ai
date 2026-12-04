@@ -2,6 +2,8 @@
 // 鍵（ANTHROPIC_API_KEY）はサーバーの環境変数にだけ置き、画面側には渡さない。
 import Anthropic from '@anthropic-ai/sdk';
 import { buildRequest } from './_prompts.js';
+import { scrubContacts } from './_privacy.js';
+export { scrubContacts };
 import { hasStore, claimUser, takeQuota, refundQuota, HttpError, corsHeaders } from './_store.js';
 
 const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
@@ -47,7 +49,8 @@ async function respond(request) {
   const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   if (tooMany(ip)) return json(429, { error: '短時間に利用が集中しています。1分ほど待ってからお試しください。' });
 
-  const req = buildRequest(body.task, body.payload);
+  // 二重の防御：端末側の送信ガードをすり抜けたメールアドレス・電話番号があっても、AIに渡す前に伏せる
+  const req = buildRequest(body.task, scrubContacts(body.payload));
   if (!req) return json(400, { error: '未対応のタスクです' });
 
   // 指導案の作成は、契約プランの月の上限をサーバー側で数える（共有データの置き場がある時）

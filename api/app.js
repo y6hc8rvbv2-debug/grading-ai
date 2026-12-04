@@ -4,6 +4,7 @@
 //   決済            : STRIPE_SECRET_KEY
 //   個人情報の暗号化 : PII_KEY_V1 / PII_INDEX_KEY（PII Shield）
 //   管理者          : ADMIN_KEY
+import { scrubContacts } from './_privacy.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { corsHeaders, storeHealth, storeSource, hasStore, kv, parse, HttpError, need, PLANS, claimUser, getSubscription, saveSubscription, entitlement, usage, monthKey } from './_store.js';
 import { hasApple, APPLE_PRODUCTS, verifyTransaction, saveAppleTransaction } from './_apple.js';
@@ -154,11 +155,12 @@ const actions = {
     const price = Math.round(Number(b.price) || 0);
     need(price >= 0 && price <= 100000, 400, '価格は0〜100,000円で設定してください');
     // 公開する指導案から、指導者名・学校名など個人や所属が分かる項目を取り除く
-    const { instructorName, schoolName, schoolEnvironment, studentCharacteristics, specialNeedsInfo, ...plan } = b.plan;
+    // （端末側で児童生徒名は仮名化済み。サーバーでも所属の項目・メール・電話を必ず伏せる）
+    const plan = scrubContacts(b.plan);
     const item = {
       id: randomUUID(), ownerId: str(b.userId, 80), ownerHash: sha(b.deviceKey),
-      publisherName: str(b.publisherName, 40) || '匿名の先生', summary: str(b.summary, 600), price,
-      plan, evaluation: b.evaluation || null, createdAt: new Date().toISOString(), sales: 0,
+      publisherName: str(b.publisherName, 40) || '匿名の先生', summary: scrubContacts(str(b.summary, 600)), price,
+      plan, evaluation: b.evaluation ? scrubContacts({ overallScore: Number(b.evaluation.overallScore) || null, overallAssessment: str(b.evaluation.overallAssessment, 2000) }) : null, createdAt: new Date().toISOString(), sales: 0,
     };
     need(JSON.stringify(item).length < 400_000, 413, '指導案のデータが大きすぎます');
     await kv('HSET', 'js:lib', item.id, JSON.stringify(item));

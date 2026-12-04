@@ -1,3 +1,4 @@
+import { aliasOf, restoreText, restoreDeep } from './privacy.js';
 // 小さな共通の道具
 export const cx = (...a) => a.filter(Boolean).join(' ');
 export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
@@ -39,18 +40,12 @@ export function shrinkImage(file, max = 1100, quality = 0.72) {
 }
 
 // 児童生徒の名前を「生徒1」などの仮名に置き換えてからAIに渡し、結果を受け取った後で元の名前に戻す
+// 仮名の対応表は privacy.js で一元管理する（どの機能でも同じ名前は同じ仮名。AI送信口の最終ガードとも一致する）
 export function makeAliases(names) {
   const unique = [...new Set(names.filter(Boolean))];
-  const toAlias = new Map(unique.map((n, i) => [n, `生徒${i + 1}`]));
-  const toName = new Map(unique.map((n, i) => [`生徒${i + 1}`, n]));
-  const restore = (text) => {
-    if (typeof text !== 'string') return text;
-    // 番号の大きい仮名から戻す（「生徒1」が「生徒12」の一部に当たらないように）
-    return [...toName.keys()].sort((a, b) => b.length - a.length || b.localeCompare(a)).reduce((t, k) => t.replace(new RegExp(`${k}(?!\\d)`, 'g'), toName.get(k)), text);
-  };
-  const restoreDeep = (v) => (typeof v === 'string' ? restore(v) : Array.isArray(v) ? v.map(restoreDeep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, restoreDeep(x)])) : v);
-  const hide = (text) => (typeof text === 'string' ? unique.sort((a, b) => b.length - a.length).reduce((t, n) => t.split(n).join(toAlias.get(n)), text) : text);
-  return { alias: (n) => toAlias.get(n) || n, restore, restoreDeep, hide };
+  unique.forEach(aliasOf);
+  const hide = (text) => (typeof text === 'string' ? [...unique].sort((a, b) => b.length - a.length).reduce((t, n) => t.split(n).join(aliasOf(n)), text) : text);
+  return { alias: (n) => aliasOf(n) || n, restore: restoreText, restoreDeep, hide };
 }
 
 // AIに渡す指導案から、指導者名・学校名を取り除く
