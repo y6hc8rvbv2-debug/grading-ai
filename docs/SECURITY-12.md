@@ -47,7 +47,7 @@
 |---|---|---|---|
 | 13 | **直した** | `.github/workflows/security-ai.yml`：push のたびに変わったファイルを Claude（Sonnet）が点検、その週の最初の push と毎週の定期実行で全体を Claude（Opus）が点検。AI は読むだけ（Read・Grep・git diff）。読むファイルの中の命令に従わない指示・出力は決めた JSON の形だけ → `scripts/security/ai-sarif.mjs` が形とファイルの場所を確かめて **Security → Code scanning** に載せる（リポジトリが公開なので、ログ・まとめには件数だけ）。決まった規則の検査 **CodeQL**（`.github/workflows/codeql.yml`）も同じ場所に。テスト：`tests/unit/security-extra.test.ts` | **ユーザー作業**：GitHub の Settings → Secrets and variables → Actions に `ANTHROPIC_API_KEY` を登録（無い間は AI の点検を飛ばして成功で終わる）。費用の目安は1回 数十円〜（全体の点検は数百円かかることがある）。毎週の定期実行は main に入ってから動く（それまでは「その週の最初の push」で全体を点検） |
 | 14 | 済（パス） | 未ログインはログイン画面へ（proxy.ts）。教職員は管理者が所属を付けた人だけ（app_metadata。一般の登録では学校のデータが見えない）・生徒は先生の招待を本人が承認・管理者は二段階認証が必須（0027）・役割は DB の RLS で毎回確かめる・Preview は Vercel の Deployment Protection | — |
-| 15 | **直した** | `lib/geo.ts`・`proxy.ts` の最初：Vercel が付ける国（x-vercel-ip-country）が日本以外なら 403（画面は「日本国内からのみ利用できます」、API は `geo_blocked`）。例外：決済・定期処理の通知（署名・秘密の値で確かめる）・規約などの公開ページ・Vercel の自動確認（秘密の値が一致）・`GEO_ALLOW_IPS`。設定：`GEO_BLOCK=off`（緊急時）・`GEO_ALLOW_COUNTRIES`（既定 JP）。記録は国だけ（IP は書かない）。テスト：`tests/unit/security-extra.test.ts` | **App Store の審査**（審査員は主に米国）の間は Vercel の本番に `GEO_ALLOW_COUNTRIES=JP,US` を入れ、審査が終わったら JP に戻す。Supabase（DB）の入口に直接つなぐ通信は対象外（守りは RLS・認証のまま）。海外出張などは `GEO_ALLOW_IPS` で一時的に |
+| 15 | **このアプリでは使わない** | 2026-11-13 に入れたが、**2026-12-12 ユーザーの指示で削除**（`lib/geo.ts` を消し、`proxy.ts` を元に戻した。データ・DB には影響なし）。海外からも今までどおり開ける。守りは認証・二段階認証・RLS（学校ごとの分離）・回数制限のまま。テスト：`tests/unit/security-extra.test.ts`（入口に遮断が無いこと） | — |
 
 ### 11 の復元の練習（ユーザー作業・年に1回以上）
 1. Supabase → saiten-verify → Database → Backups で、最新のバックアップがあることを確かめる（Free プランには自動バックアップが無い）
