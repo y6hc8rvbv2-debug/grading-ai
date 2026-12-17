@@ -176,5 +176,36 @@ try {
   await db.exec("select set_config('request.jwt.claims','{\"sub\":\"aaaaaaaa-0000-0000-0000-000000000001\",\"role\":\"authenticated\"}',false)");
   await ok('select count(*)::int as v from billing_usage',0);
   await ok('select count(*)::int as v from billing_prepaid',0); // 他校の前払いは見えない
+  await deny("select * from public.store_bindings");
+  const school="'eeeeeeee-0000-0000-0000-000000000010'";
+  const hold="select store_apply("+school+",'hold','apple',gen_random_uuid())";
+  await deny(hold);
+  await db.exec("set role app_owner;insert into schools(id,name,code) values("+school+",'Store test','STR');insert into billing_accounts(school_id) values("+school+");insert into store_bindings(school_id) values("+school+")");
+  await db.exec("set role service_role");
+  await db.exec(hold);
+  await deny(hold);
+  const account=" from billing_accounts where school_id="+school;
+  await deny("update billing_accounts set checkout_plan='personal-mini' where school_id="+school);
+  const apply=(provider,n,live=true,order="a",receipt="hash1",plan="personal-mini")=>
+    `select store_apply(${school},'sync','${provider}',null,'${receipt}','cipher','${order}','${plan}',now()-interval '2 days',now()+interval '${n+30} days',${live},now()+interval '${n} second') as v`;
+  await ok(apply("apple",1),true);
+  await ok("select quota as v"+account,100);
+  await deny(apply("google",2,true,"b","hash2"));
+  await deny("update billing_accounts set subscription_id='sub_conflict' where school_id="+school);
+  const startAt=await scalar("select period_start::text as v"+account);
+  await ok(apply("apple",2),true);
+  await ok("select period_start::text as v"+account,startAt);
+  await deny(apply("apple",-1,false));
+  await ok(apply("apple",3,false),false);
+  await ok("select quota as v"+account,10);
+  await ok(apply("google",4,true,"b","hash2","personal-standard"),true);
+  await ok("select quota as v"+account,300);
+  await ok(apply("apple",5,false),false);
+  await ok("select store_provider as v"+account,"google");
+  await ok(apply("google",6,true,"c","hash2","personal-standard"),true);
+  await ok("select period_start>now()-interval '1 hour' as v"+account,true);
+  await ok(apply("google",7,false,"c","hash2"),false);
+  await db.exec("update billing_accounts set subscription_id='sub_web' where school_id="+school);
+  await deny(hold);
   console.log(`PASS billing PostgreSQL: ${checks} checks`);
 } catch(e) { console.error(e.message);process.exitCode=1; } finally { await db.close(); }

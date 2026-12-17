@@ -1,8 +1,9 @@
 "use client";
 // 料金・契約の画面（ダッシュボード）。コース・金額・税区分・上限は lib/subscription-plans.ts の一元表だけを読む。
 // 申し込めるかどうか（決済の設定・本番の料金ID・学校の消費税・夜間の受付）はサーバー（/api/billing）が判定し、理由を表示する。
-// 利用者には料金ID・原価・利益を出さない。ストア用のアプリの中では、料金の案内・申し込み・支払いを出さない（lib/native.ts）
-import { useEffect, useState } from "react";
+// 利用者には料金ID・原価・利益を出さない。ストア用のアプリ内では各ストアの購入だけを表示する（lib/native.ts）
+import StorePlans from "./StorePlans";
+import { useCallback, useEffect, useState } from "react";
 import { useUI } from "@/components/ui-context";
 import { Badge, Btn, Card, Modal } from "@/components/ui";
 import { isNativeApp } from "@/lib/native";
@@ -16,6 +17,7 @@ import {
 
 type Availability = Record<string, { ok: boolean; reason?: string }>;
 type BillingInfo = {
+  storeProvider?: "apple"|"google";
   enabled?: boolean; nightEnabled?: boolean; canManage?: boolean; used?: number; opusAmount?: number; error?: string;
   overage?: { enabled: boolean; capYen: number; count: number; spentYen: number; schoolOpusYen: number } | null;
   prices?: { overage_personal_yen?: number; overage_school_yen?: number; school_opus_yen?: number } | null;
@@ -68,6 +70,7 @@ export default function SubscriptionPlans() {
     } catch (e) { setMessage(e instanceof Error ? e.message : "決済を開始できません。"); } finally { setBusy(false); }
   };
 
+  const reload = useCallback(() => { fetch("/api/billing").then(r=>r.json()).then(setBilling).catch(()=>setMessage("再読み込みしてください。")); }, []);
   const current = billing?.planLabel || currentPlanLabel(billing?.account?.plan_id || session.school?.plan);
   const resync = async () => {
     setBusy(true); setMessage("");
@@ -79,7 +82,7 @@ export default function SubscriptionPlans() {
       setBilling(await (await fetch("/api/billing")).json());
     } catch (e) { setMessage(e instanceof Error ? e.message : "契約を確認できませんでした。"); } finally { setBusy(false); }
   };
-  const quota = billing?.account?.quota ?? 20;
+  const quota = billing?.account?.quota ?? FREE_QUOTA;
   const prepaidUntil = billing?.account?.prepaid_until && Date.parse(billing.account.prepaid_until) > Date.now() ? new Date(billing.account.prepaid_until) : null;
   const canApply = !!(billing?.enabled && billing?.canManage);
 
@@ -88,8 +91,14 @@ export default function SubscriptionPlans() {
       {billing?.enabled
         ? <p style={{ fontSize: 13, color: T.textSub, margin: 0 }}>今期の採点：{billing.used || 0} / {quota}回</p>
         : <p style={{ fontSize: 13, color: T.textSub, margin: 0 }}>採点の回数の上限は、ご契約の内容に従います。</p>}
+      {canApply && <StorePlans key={session.profile?.id} reload={reload}/>}
     </Card>;
   }
+
+  if (billing?.storeProvider) return <Card title="ご契約の状況" sub={current}>
+    <p>今期の採点：{billing.used || 0} / {quota}回</p>
+    <p>契約の管理・解約は購入元の{billing.storeProvider==="apple"?"App Store":"Google Play"}で行ってください。</p>
+  </Card>;
 
   const panel = { border: `1px solid ${T.line}`, borderRadius: 14, padding: 18, background: T.panelAlt, minWidth: 0 };
   const featureList = (features: string[]) => <ul style={{ paddingInlineStart: 20, color: T.textSub, fontSize: 13, lineHeight: 1.9 }}>{features.map((f) => <li key={f}>{f}</li>)}</ul>;

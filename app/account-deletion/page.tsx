@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: `アカウントの削除｜${APP_INF
 export default function AccountDeletionPage() {
   return (
     <PublicPage title={`「${APP_INFO.name}」のアカウントの削除`} updated={false}>
+      <p>アカウントの削除だけではストアの自動更新は停止しません。契約した方は App Store または Google Play で解約してください。</p>
       <p>提供者：{APP_INFO.provider || <Missing what="提供者名" />}</p>
       <H2>アプリ（またはこのサイト）から削除する</H2>
       <ul>

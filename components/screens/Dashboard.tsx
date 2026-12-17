@@ -162,7 +162,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 料金・契約（ネイティブアプリでは購入の操作を出さない。components/SubscriptionPlans.tsx） */}
+      {/* 料金・契約（ネイティブアプリではストア決済。components/SubscriptionPlans.tsx） */}
       <div style={{ marginBottom: 18 }}><SubscriptionPlans /></div>
 
       {/* お問い合わせ */}

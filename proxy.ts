@@ -43,7 +43,7 @@ export async function proxy(request: NextRequest) {
   //   チャッピー先生・アカウント削除・保存期間の削除（Cron）の API は、自分で 401 を返す
   //   決済の通知（Stripe の署名で確かめる）と予約採点の定期処理（BILLING_WORKER_SECRET で確かめる）も、ログインなしで届く必要がある
   //   ver6：生徒のタブレット・スマホからの提出（先生が配ったリンクのトークンで確かめる）、暗号資産の決済の通知（署名で確かめる）
-  const isPublic = ["/login", "/student", "/submit", "/api/submit", "/api/billing/crypto/webhook", "/start", "/privacy", "/terms", "/support", "/account-deletion", "/tokushoho", "/auth/callback", "/manifest.webmanifest", "/api/tutor", "/api/account", "/api/retention", "/api/billing/webhook", "/api/billing/worker"]
+  const isPublic = ["/login", "/student", "/submit", "/api/submit", "/api/billing/crypto/webhook", "/start", "/privacy", "/terms", "/support", "/account-deletion", "/tokushoho", "/auth/callback", "/manifest.webmanifest", "/api/tutor", "/api/account", "/api/retention", "/api/billing/webhook", "/api/billing/store/refresh", "/api/billing/worker"]
     .some((p) => path === p || path.startsWith(p + "/"));
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

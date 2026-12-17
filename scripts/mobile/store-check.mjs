@@ -25,7 +25,7 @@ check(/^https:\/\/[^/\s]+$/.test(url) && !/example|invalid|localhost/.test(url),
 
 const appId = "jp.testgrade.app";
 check(read("capacitor.config.ts").includes(`appId: "${appId}"`), "capacitor.config.ts の アプリID", `appId を ${appId} にする`);
-check(read("capacitor.config.ts").includes('appendUserAgent: "TestSaitenApp/') && read("lib/native.ts").includes('"TestSaitenApp/"'), "アプリの印（料金の申し込みをアプリの中で出さない）", "capacitor.config.ts の appendUserAgent と lib/native.ts をそろえる");
+check(read("capacitor.config.ts").includes('appendUserAgent: "TestSaitenApp/') && read("lib/native.ts").includes('"TestSaitenApp/"'), "アプリの印（外部決済をアプリの中で出さない）", "capacitor.config.ts の appendUserAgent と lib/native.ts をそろえる");
 check(existsSync(ROOT + "android/app/build.gradle") && read("android/app/build.gradle").includes(`applicationId "${appId}"`), "Android の パッケージ名", "npx cap add android をやり直す");
 check(existsSync(ROOT + "ios/App/App.xcodeproj/project.pbxproj") && read("ios/App/App.xcodeproj/project.pbxproj").includes(`PRODUCT_BUNDLE_IDENTIFIER = ${appId};`), "iOS の Bundle ID", "npx cap add ios をやり直す");
 const plist = existsSync(ROOT + "ios/App/App/Info.plist") ? read("ios/App/App/Info.plist") : "";
@@ -48,6 +48,9 @@ for (const page of ["index", "offline"]) {
   check(read(`mobile/www/${page}.html`).includes(`location.replace('${DEFAULTS.url}/start')`),
     `通信復旧後の起動先 ${page}`, "本番の起動画面を再度開く");
 }
+check(read("capacitor.config.ts").includes("autoFinishTransactions: false") &&
+  read("android/app/capacitor.build.gradle").includes("capgo-native-purchases") &&
+  read("ios/App/CapApp-SPM/Package.swift").includes("CapgoNativePurchases"), "両ストアの課金プラグインと購入検証", "npm run mobile:sync で反映する");
 if (process.env.STORE_CHECK_ONLINE === "1" && url) {
   for (const p of ["/start", "/privacy", "/terms", "/support", "/account-deletion", "/tokushoho", "/manifest.webmanifest"]) {
     const r = await fetch(url + p, { redirect: "manual", signal: AbortSignal.timeout(15000) }).catch(() => null);

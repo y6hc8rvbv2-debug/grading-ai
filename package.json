@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
+    "@apple/app-store-server-library": "^3.1.0",
     "@aws-sdk/client-kms": "^3.1157.0",
     "@capacitor/android": "^8.5.3",
     "@capacitor/core": "^8.5.3",
@@ -36,6 +37,7 @@
     "@supabase/supabase-js": "^2.117.2",
     "heic-decode": "^2.1.0",
     "heic-to": "^1.6.5",
+    "jose": "^6.3.1",
     "jpeg-js": "^0.4.4",
     "next": "^16.4.6",
     "qrcode": "^1.5.4",

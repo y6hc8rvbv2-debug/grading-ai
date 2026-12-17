@@ -16,6 +16,7 @@ export async function GET() {
     if (error) ({ data: account, error } = await db.from("billing_accounts").select("plan_id,status,quota,period_start,period_end,night,personal").eq("school_id", schoolId).maybeSingle());
     if (error) throw Error("契約台帳の準備が完了していません。");
     // 0026 の列（従量課金・学校の Opus単独）。0026 の前の DB では無いので、無ければ元の列だけで読み直す
+    const {data: mobile} = await db.from("billing_accounts").select("store_provider").eq("school_id",schoolId).maybeSingle();
     const period = account?.period_start || new Date(0).toISOString();
     type UsageRow = { amount: number; kind?: string; overage_yen?: number; opus_yen?: number };
     let usage: UsageRow[] | null;
@@ -40,7 +41,7 @@ export async function GET() {
     const { data: rv } = await db.from("billing_accounts").select("review_reason,review_at").eq("school_id", schoolId).maybeSingle();
     const canManage = profile?.role === "admin";
     const review = rv?.review_at ? { at: rv.review_at, reason: canManage ? rv.review_reason : null } : null;
-    return NextResponse.json({ enabled: true, nightEnabled: nightEnabled(), canManage, pendingOrders: orders || [], account, planLabel: contractLabel(account?.plan_id), review,
+    return NextResponse.json({ enabled: true, storeProvider: mobile?.store_provider, nightEnabled: nightEnabled(), canManage, pendingOrders: orders || [], account, planLabel: contractLabel(account?.plan_id), review,
       used: rows.filter((u) => u.kind !== "overage").length, opusAmount: rows.reduce((n, x) => n + x.amount, 0), availability, overage, prices: prices ?? null });
   } catch (e) { return NextResponse.json({ error: publicError(e, "契約情報を確認できません。時間をおいて、もう一度お試しください。", "billing") }, { status: 503 }); }
 }
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
       if (error) throw Error("契約情報を作成できません。");
       ({ data: account } = await db.from("billing_accounts").select("*").eq("school_id", schoolId).single());
     }
+    if (account?.store_provider || Date.parse(account?.store_hold_until)>Date.now()) return NextResponse.json({error:"ストアの契約または購入手続きがあります。購入元でご確認ください。"},{status:409});
     const stripe = stripeClient();
     // 契約を再確認（管理者）：Stripe の契約を読み直して反映する。旧プランの対応表を入れたあと、確認待ちを解くのに使う。
     // 料金・契約は変えない（読むだけ）。対応が分からなければ確認待ちのまま

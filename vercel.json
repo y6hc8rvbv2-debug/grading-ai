@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/billing/store/refresh", "schedule": "21 17 * * *" },
     { "path": "/api/retention/purge", "schedule": "17 18 * * *" }
   ]
 }

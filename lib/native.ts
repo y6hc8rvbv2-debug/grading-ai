@@ -1,6 +1,5 @@
 // ストア用のアプリ（Capacitor。capacitor.config.ts）の中で開かれているか。
-// アプリの中では、料金の申し込み・支払いの操作と、外部の決済へのリンクを出さない（App Store 3.1.1・3.1.3、Google Play の決済ポリシー）。
-// 契約は Web ブラウザで行い、アプリでは契約の状況（プランと今期の採点回数）だけを表示する。
+// アプリ内はストア決済専用。Web の外部決済は表示しない。
 export const NATIVE_UA_MARK = "TestSaitenApp/";
 
 /** サーバー側：要求の User-Agent がアプリのものか */
