@@ -396,9 +396,12 @@ export const looksLikeInjection = (s: string) => SUSPICIOUS.test(s.normalize("NF
 export function normalizeResult(raw: unknown, test: GradeTest, rubric: Rubric) {
   const r = (raw ?? {}) as { quality?: Record<string, unknown>; items?: unknown[] };
   const byQno = new Map<number, Record<string, unknown>>();
+  const duplicates = new Set<number>();
   (Array.isArray(r.items) ? r.items : []).forEach((it) => {
     const o = (it ?? {}) as Record<string, unknown>;
-    const q = Math.trunc(num(o.qno, -1));
+    const q = num(o.qno, NaN);
+    if (!Number.isSafeInteger(q)) return;
+    if (byQno.has(q)) duplicates.add(q);
     if (!byQno.has(q)) byQno.set(q, o);
   });
 
@@ -419,7 +422,9 @@ export function normalizeResult(raw: unknown, test: GradeTest, rubric: Rubric) {
     let mark = (known ? str(o.mark) : "×") as Mark;
     let earned = Math.round(num(o.earned));
     // 判定と得点が食い違う出力（満点の △、0点の △ など）は得点に合わせ、教員の確認に回す
-    let inconsistent = !known;
+    let inconsistent = !known || duplicates.has(q.no) || typeof o.is_blank !== "boolean" ||
+      blank !== (mark === "-") || !Number.isInteger(o.earned) ||
+      !(num(o.confidence, -1) >= 0 && num(o.confidence) <= 1);
     if (blank) { mark = "-"; earned = 0; }
     else if (mark === "△" && earned >= q.points) { mark = "○"; inconsistent = true; }
     else if (mark === "△" && earned <= 0) { mark = "×"; inconsistent = true; }
@@ -432,8 +437,8 @@ export function normalizeResult(raw: unknown, test: GradeTest, rubric: Rubric) {
     const confidence = Math.round(clamp(num(o.confidence), 0, 1) * 1000) / 1000;
     const written = q.type === "short" || q.type === "long";
     const flags: ReviewFlag[] = [];
-    if (inconsistent) flags.push("inconsistent");
-    if (confidence < threshold) flags.push("low_confidence");
+    if (inconsistent || earned !== o.earned) flags.push("inconsistent");
+    if (num(o.confidence) < threshold) flags.push("low_confidence");
     if (rubric.requireTeacher && written && !blank) flags.push("teacher_required");
     if (rubric.partialStep <= 1 && mark === "△") flags.push("partial_not_allowed");
     if (looksLikeInjection(`${str(o.detected)}\n${str(o.comment)}\n${str(o.reason)}`)) flags.push("suspicious_text");

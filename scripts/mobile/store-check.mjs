@@ -6,7 +6,7 @@
 import { readFileSync, existsSync } from "node:fs";
 
 // 決めてある値（lib/app-info.ts と同じ）。環境変数があればそちらを確かめる
-const DEFAULTS = { provider: "椎井重臣", email: "testsaiten.support@gmail.com", url: "https://saiten.school-app1.com" };
+const DEFAULTS = { provider: "椎井重臣", email: "testsaiten.support@gmail.com", url: "https://grading-ai-six.vercel.app" };
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(ROOT + p, "utf8");
@@ -42,9 +42,15 @@ for (const f of ["app/privacy/page.tsx", "app/terms/page.tsx", "app/support/page
 }
 check(read("vercel.json").includes("/api/retention/purge"), "保存期間の削除（Vercel Cron）", "vercel.json に crons を入れる");
 
+check(read("android/app/src/main/AndroidManifest.xml").includes("android.permission.RECORD_AUDIO") &&
+  read("ios/App/App/Info.plist").includes("NSMicrophoneUsageDescription"), "音声復習のマイク権限", "両OSのマイク権限を確認する");
+for (const page of ["index", "offline"]) {
+  check(read(`mobile/www/${page}.html`).includes(`location.replace('${DEFAULTS.url}/start')`),
+    `通信復旧後の起動先 ${page}`, "本番の起動画面を再度開く");
+}
 if (process.env.STORE_CHECK_ONLINE === "1" && url) {
   for (const p of ["/start", "/privacy", "/terms", "/support", "/account-deletion", "/tokushoho", "/manifest.webmanifest"]) {
-    const r = await fetch(url + p, { redirect: "manual" }).catch(() => null);
+    const r = await fetch(url + p, { redirect: "manual", signal: AbortSignal.timeout(15000) }).catch(() => null);
     check(!!r && r.status === 200, `公開ページ ${url}${p}`, "Vercel の Production にデプロイし、ログインなしで開けるか確かめる");
   }
 }

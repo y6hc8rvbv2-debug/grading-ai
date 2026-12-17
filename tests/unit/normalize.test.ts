@@ -15,7 +15,7 @@ const TEST: GradeTest = {
   ],
 };
 const item = (o: Record<string, unknown>) => ({
-  detected: "", is_blank: false, mark: "○", earned: 0, confidence: 0.9, reason: "", comment: "",
+  detected: "", is_blank: false, mark: "○", earned: 4, confidence: 0.9, reason: "", comment: "",
   bbox: { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.05 }, ...o,
 });
 
@@ -27,9 +27,9 @@ test("得点は判定に合わせて 0〜配点 に決め直す", () => {
     item({ qno: 4, mark: "△", earned: 0 }),      // 0点の △ → ×
   ] }, TEST, DEFAULT_RUBRIC);
   assert.deepEqual(items.map((i) => [i.mark, i.earned]), [["○", 4], ["×", 0], ["○", 8], ["×", 0]]);
-  // 判定と得点が食い違った設問（3・4）は教員の確認に回す（3 は記述問題なので元から要確認）
+  // 判定と得点が食い違った全設問を教員の確認に回す
   assert.equal(items[3].need_review, true);
-  assert.equal(items[1].need_review, false);
+  assert.ok(items.every(i => i.flags.includes("inconsistent")));
 });
 
 test("部分点は 1〜配点-1 に収める", () => {
@@ -48,10 +48,10 @@ test("AI が返さなかった設問は要確認・0点で補う", () => {
 test("信頼度がしきい値未満・記述問題（教師確認必須）は要確認", () => {
   const { items } = normalizeResult({ items: [
     item({ qno: 1, confidence: 0.5 }), item({ qno: 2, confidence: 0.99 }),
-    item({ qno: 3, confidence: 0.99 }), item({ qno: 4, confidence: 0.72 }),
+    item({ qno: 3, earned: 8, confidence: 0.99 }), item({ qno: 4, confidence: 0.72 }),
   ] }, TEST, DEFAULT_RUBRIC);
   assert.deepEqual(items.map((i) => i.need_review), [true, false, true, false]);
-  const relaxed = normalizeResult({ items: [item({ qno: 3, confidence: 0.99 })] }, TEST,
+  const relaxed = normalizeResult({ items: [item({ qno: 3, earned: 8, confidence: 0.99 })] }, TEST,
     { ...DEFAULT_RUBRIC, requireTeacher: false }).items.find((i) => i.qno === 3)!;
   assert.equal(relaxed.need_review, false);
 });
@@ -79,4 +79,14 @@ test("壊れた出力でも落ちずに全設問を要確認で返す", () => {
   assert.equal(items.length, 4);
   assert.ok(items.every((i) => i.need_review));
   assert.equal(quality.ok, true);
+});
+
+test("重複・小数の設問番号・矛盾した無記入・丸め前の信頼度を確認対象にする", () => {
+  const { items } = normalizeResult({ items: [
+    item({ qno: 1 }), item({ qno: 1, mark: "×", earned: 0 }),
+    item({ qno: 2.9 }), item({ qno: 3, is_blank: true }),
+    item({ qno: 4, confidence: 0.7999 }),
+  ] }, TEST, { ...DEFAULT_RUBRIC, reviewThreshold: 80 });
+  assert.ok(items.every(i => i.need_review));
+  assert.deepEqual(items.map(i => i.flags[0]), ["inconsistent", "missing", "inconsistent", "low_confidence"]);
 });

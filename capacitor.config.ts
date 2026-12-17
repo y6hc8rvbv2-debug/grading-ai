@@ -1,10 +1,10 @@
-// ストア用のアプリ（iOS・Android）の設定。アプリは本番の Web アプリ（https://saiten.school-app1.com）の起動画面 /start を開く。
+// ストア用のアプリ（iOS・Android）の設定。アプリは本番の Web アプリ（https://grading-ai-six.vercel.app）の起動画面 /start を開く。
 // 画面・データ・AI 採点はすべて本番のサーバーで動き、アプリの中に秘密（API キーなど）は入れない。
 // 使い方は docs/STORE-RELEASE.md（npm run mobile:sync で、この設定を ios/・android/ に反映する）。
 import type { CapacitorConfig } from "@capacitor/cli";
 
 // 本番の URL（lib/app-info.ts の DEFAULT_APP_URL と同じ）。環境変数 NEXT_PUBLIC_APP_URL があれば、そちらを使う
-const url = (process.env.NEXT_PUBLIC_APP_URL || "https://saiten.school-app1.com").trim().replace(/\/$/, "");
+const url = (process.env.NEXT_PUBLIC_APP_URL || "https://grading-ai-six.vercel.app").trim().replace(/\/$/, "");
 if (!/^https:\/\/[^/\s]+$/.test(url)) {
   throw new Error("NEXT_PUBLIC_APP_URL は https:// から始まり、末尾に / を付けない URL にしてください（docs/STORE-RELEASE.md）");
 }

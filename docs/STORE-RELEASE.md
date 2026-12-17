@@ -14,7 +14,7 @@
 | 版 | 1.0（ビルド番号 1） |
 | 提供者（販売元） | 椎井重臣（2026-10-10 ユーザー指定。App Store の「販売元」は Apple Developer に登録した氏名が出るので、個人のアカウントを椎井重臣の名義で登録する） |
 | 問い合わせ先 | testsaiten.support@gmail.com（問い合わせ専用。プライバシーポリシー・サポートのページ・ストアに公開される） |
-| 本番の URL | https://saiten.school-app1.com |
+| 本番の URL | https://grading-ai-six.vercel.app |
 | カテゴリ | 教育（Education） |
 | 価格・課金 | 無料・アプリ内課金なし・広告なし。有料プランは学校・塾の管理者が Web ブラウザで契約する（Stripe。`docs/BILLING-NIGHT.md`）。アプリの中には料金の案内・申し込み・外部の決済へのリンクを出さない（App Store 3.1.3(f)・Google Play の決済ポリシー。`lib/native.ts`） |
 | 対応 | iPhone・iPad（iOS 15 以上）、Android 7.0 以上（targetSdk 36） |
@@ -29,8 +29,8 @@
 
 ## 2. 本番の準備（ストアの審査の前に）
 
-1. **独自ドメイン** `saiten.school-app1.com` を Vercel の Production に割り当てる（Vercel → Settings → Domains。`school-app1.com` の DNS に、Vercel が示す CNAME などを登録）
-2. **本番の DB**：`docs/DB-RUNBOOK.md` 第2部で 0004〜0016 を適用（バックアップ → check.sql → 1ファイルずつ → check.sql）。
+1. **本番 URL** は https://grading-ai-six.vercel.app 。起動・ログイン・削除案内が同じサイトで開くことを確認する。
+2. **本番の DB**：`docs/DB-RUNBOOK.md` 第2部で 0028 までの適用履歴を照合し、不足分のみ適用（バックアップ → check.sql → 1ファイルずつ → check.sql）。
    0016 はアカウントの削除と保存期間の削除に必要
 3. **Vercel の Production の環境変数**（値はチャット・Git に書かない）
 
@@ -42,7 +42,7 @@
    | `CRON_SECRET` | 保存期間の削除（毎日1回。`vercel.json`）。32文字以上の乱数 |
 
    `TUTOR_INAPP` は設定しない（アプリ内の AI との会話は使わない）
-4. **Supabase の Auth**：Authentication → URL Configuration の Site URL を本番の URL に、Redirect URLs に `https://saiten.school-app1.com/auth/callback` を入れる。
+4. **Supabase の Auth**：Authentication → URL Configuration の Site URL を本番の URL に、Redirect URLs に `https://grading-ai-six.vercel.app/auth/callback` を入れる。
    生徒が自分でアカウントを作るので、「Allow new users to sign up」は**オンのまま**（一般の登録者は学校に所属しないので、先生の画面は使えない）
 5. 設定画面の「準備状況」がすべて「済」になることを確かめる（0016・アカウントの削除・保存期間の削除・公開の情報を含む）
 
@@ -57,7 +57,7 @@
 
 ## 4. アプリを作る（ビルド）
 
-前提：Node.js 20 以上。iOS は Mac と Xcode（最新）、Android は Android Studio。
+前提：Node.js 22 以上。iOS は Mac と Xcode（最新）、Android は Android Studio。
 
 ```bash
 npm ci
@@ -84,8 +84,8 @@ npm run mobile:sync                                      # ios/・android/ に�
 |---|---|
 | 名前・サブタイトル | テスト採点ver6／答案の写真から採点の下書きと赤ペン |
 | カテゴリ | 教育（サブ：仕事効率化） |
-| プライバシーポリシーの URL | `https://saiten.school-app1.com/privacy` |
-| サポートの URL | `https://saiten.school-app1.com/support` |
+| プライバシーポリシーの URL | `https://grading-ai-six.vercel.app/privacy` |
+| サポートの URL | `https://grading-ai-six.vercel.app/support` |
 | 年齢区分 | 質問に答える（暴力・ギャンブル・成人向けの内容なし。アプリ内に Web ブラウザは無い。外部のサイトは「ChatGPT を開く」で端末のブラウザが開く）。キッズカテゴリには入れない（先生の業務用アプリで、生徒の利用は学校の管理の下） |
 | 輸出コンプライアンス | 標準の暗号（HTTPS）だけ（Info.plist に `ITSAppUsesNonExemptEncryption = false` 済み） |
 | App のプライバシー（収集するデータ） | 連絡先情報：メールアドレス（アプリの機能・アカウント）／ユーザーコンテンツ：写真（答案）・その他のユーザーコンテンツ（採点結果・コメント）／識別子：ユーザー ID。いずれも「ユーザーに関連付けられる」「トラッキングに使わない」。広告・分析なし |
@@ -111,7 +111,7 @@ npm run mobile:sync                                      # ios/・android/ に�
 | コンテンツのレーティング | アンケートに答える（教育・ユーザー間のやり取りなし） |
 | ターゲット ユーザー | **13歳未満を含む**（小学生も使う）→ ファミリー ポリシーに従う：プライバシーポリシーの URL・広告なし・子どものデータは学校と保護者の同意の下で扱う |
 | データ セーフティ | 収集：メールアドレス（アカウント管理）・写真（答案）・その他のユーザー コンテンツ（採点結果）・ユーザー ID。第三者と共有：写真を AI の処理のため Anthropic に（サービスの提供のため）。転送は暗号化。削除の依頼：可（アプリ内と下の URL） |
-| アカウント削除の URL | `https://saiten.school-app1.com/account-deletion` |
+| アカウント削除の URL | `https://grading-ai-six.vercel.app/account-deletion` |
 | ストアの掲載情報 | アイコン `store/icon-512.png`、フィーチャー グラフィック `store/feature-graphic.png`、スクリーンショット `store/screenshots/android-phone/` |
 
 - **個人の開発者アカウント（2023年11月以降に作成）は、製品版の前にクローズド テスト（12人以上・14日以上）が必要**。先生・保護者に協力を頼む
