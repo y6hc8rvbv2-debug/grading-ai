@@ -22,9 +22,12 @@ export default function TokushohoPage() {
           {row("運営責任者", APP_INFO.provider || <Missing what="提供者名" />)}
           {row("所在地・電話番号", "請求があった場合には、遅滞なく開示します（下のメールアドレスにご連絡ください）。")}
           {row("お問い合わせ", APP_INFO.supportEmail ? <a href={`mailto:${APP_INFO.supportEmail}`}>{APP_INFO.supportEmail}</a> : <Missing what="問い合わせ先" />)}
-          {row("サービス", `${APP_INFO.name}（答案の写真の AI 採点・赤ペン・返却の Web サービス）`)}
+          {row("サービス", `${APP_INFO.name}（答案の写真の AI 採点・赤ペン・返却のサービス）`)}
           {row("販売価格", <>
             <div>無料プラン：0円（月{FREE_QUOTA}答案まで・3モデル併用で採点）</div>
+            <div>App Store（日本）の通常採点・月額料金（税込）：ミニ1,650円、ライト2,700円、スタンダード3,800円、プロ12,100円。各プランの上限は同名の個人・塾の通常採点と共通です。</div>
+            <div>アプリ内での料金は国・地域と購入元によって異なります。購入前にストアの表示をご確認ください。</div>
+            <div style={{ marginTop: 10 }}><strong>Web 版の料金</strong></div>
             {(["personal", "school"] as const).map((aud) => (["通常採点", "夜間採点"] as const).map((kind, i) => (
               <div key={aud + kind} style={{ marginTop: 6 }}>
                 <div>{aud === "personal" ? "個人・塾プラン" : "学校プラン"}（{kind}）</div>
