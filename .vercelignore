@@ -1,5 +1,6 @@
 android/
 ios/
-store/
+/store/screenshots/
+/store/*.png
 mobile/
 scripts/mobile/
